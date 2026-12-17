@@ -68,7 +68,7 @@ internal object ZipAddonManager {
             prefix = rootPrefix(names)
             files = rekey(ZipAddonPlatform.readSmallFiles(packagePath), prefix)
         } catch (error: Throwable) {
-            return InstallResult.Error(error.message ?: "Not a valid ADINST file")
+            return InstallResult.Error(error.message ?: "Not a valid SSPL package")
         }
 
         val (slug, addon) = try {
@@ -226,7 +226,7 @@ internal object ZipAddonManager {
         if ("manifest.json" in names) return ""
         val tops = names.map { it.substringBefore('/', missingDelimiterValue = "") }.toSet()
         val single = tops.singleOrNull()?.takeIf { it.isNotEmpty() }
-            ?: throw IllegalArgumentException("manifest.json was not found in the ADINST")
+            ?: throw IllegalArgumentException("manifest.json was not found in the package")
         val prefix = "$single/"
         if ("${prefix}manifest.json" !in names) {
             throw IllegalArgumentException("manifest.json was not found in the ADINST")
