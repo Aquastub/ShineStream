@@ -75,7 +75,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.aquastub.shinestream"
+        applicationId = if (buildsReleaseApks) {
+            "com.aquastub.shinestream"
+        } else {
+            "com.aquastub.shinestreamdbg"
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = releaseAppVersionCode
@@ -159,11 +163,6 @@ android {
     }
 }
 
-androidComponents {
-    beforeVariants(selector().withBuildType("debug")) { variantBuilder ->
-        variantBuilder.applicationId.set("com.aquastub.shinestreamdbg")
-    }
-}
 
 sentry {
     includeProguardMapping.set(true)
