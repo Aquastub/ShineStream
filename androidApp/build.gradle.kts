@@ -75,7 +75,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nuvio.app"
+        applicationId = if (buildsReleaseApks) {
+            "com.aquastub.shinestream"
+        } else {
+            "com.aquastub.shinestreamdbg"
+        }
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = releaseAppVersionCode
@@ -94,9 +98,6 @@ android {
     flavorDimensions += "distribution"
     productFlavors {
         create("full") {
-            dimension = "distribution"
-        }
-        create("playstore") {
             dimension = "distribution"
         }
     }
@@ -162,11 +163,6 @@ android {
     }
 }
 
-androidComponents {
-    onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("com.nuviodebug.com")
-    }
-}
 
 sentry {
     includeProguardMapping.set(true)
