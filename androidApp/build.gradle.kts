@@ -139,6 +139,13 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            // Use the persistent release key for CI debug builds when credentials are configured.
+            // Local debug builds without a release keystore retain Android's default debug key.
+            if (releaseKeystore != null && releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
         getByName("release") {
             val minifyRelease = providers.gradleProperty("releaseMinifyEnabled")
                 .map(String::toBooleanStrict)
@@ -199,5 +206,3 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4:${libs.versions.composeMultiplatform.get()}")
     debugImplementation("androidx.compose.ui:ui-test-manifest:${libs.versions.composeMultiplatform.get()}")
 }
-
-apply(from = "reshaped.gradle") // Nuvio RS hook: fork build settings
