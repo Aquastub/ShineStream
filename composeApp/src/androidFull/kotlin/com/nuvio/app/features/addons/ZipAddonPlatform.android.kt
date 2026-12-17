@@ -47,8 +47,9 @@ internal object ZipAddonPlatform {
         val names = LinkedHashSet<String>()
         for (entry in zip.entries()) {
             if (entry.isDirectory) continue
-            require(names.size < MAX_ENTRIES) { "The ADINST has too many files" }
-            names += safeName(entry.name)
+            require(names.size < MAX_ENTRIES) { "The package has too many files" }
+            val safe = safeName(entry.name)
+            require(names.add(safe)) { "The package contains duplicate paths" }
         }
         require(names.isNotEmpty()) { "The file is empty or not a valid ADINST (ZIP) package" }
         names
@@ -97,8 +98,8 @@ internal object ZipAddonPlatform {
                                 if (read < 0) break
                                 written += read
                                 total += read
-                                require(written <= MAX_FILE_BYTES) { "A file in the ADINST is too large" }
-                                require(total <= MAX_PACKAGE_BYTES) { "The ADINST is too large when unpacked" }
+                                require(written <= MAX_FILE_BYTES) { "A file in the package is too large" }
+                                require(total <= MAX_PACKAGE_BYTES) { "The package is too large when unpacked" }
                                 output.write(buffer, 0, read)
                             }
                         }
@@ -199,7 +200,7 @@ internal object ZipAddonPlatform {
     /** Rejects absolute paths and "..", so a package cannot write outside its addon folder. */
     private fun safeName(raw: String): String {
         val name = raw.replace('\\', '/').trimStart('/')
-        require(name.split('/').none { it == ".." }) { "The ADINST contains an unsafe path" }
+        require(name.split('/').none { it == ".." }) { "The package contains an unsafe path" }
         return name
     }
 }
@@ -215,7 +216,7 @@ internal fun rememberZipAddonPicker(onPicked: (path: String, fileName: String) -
         scope.launch {
             val picked = withContext(Dispatchers.IO) {
                 runCatching {
-                    val target = File(context.cacheDir, "adinst-import.adinst")
+                    val target = File(context.cacheDir, "sspl-import.sspl")
                     target.delete()
                     var copied = 0L
                     val opened = context.contentResolver.openInputStream(uri) ?: return@runCatching null
@@ -235,7 +236,7 @@ internal fun rememberZipAddonPicker(onPicked: (path: String, fileName: String) -
                     val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                         val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                         if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
-                    } ?: "addon.adinst"
+                    } ?: "addon.sspl"
                     if (copied > ZipAddonPlatform.MAX_PACKAGE_BYTES) {
                         target.delete()
                         null
@@ -248,7 +249,7 @@ internal fun rememberZipAddonPicker(onPicked: (path: String, fileName: String) -
         }
     }
     return {
-        // .adinst has no registered MIME type, so allow any file and check the extension on pick.
+        // .sspl has no registered MIME type, so allow any file and check the extension on pick.
         launcher.launch(arrayOf("*/*"))
     }
 }
