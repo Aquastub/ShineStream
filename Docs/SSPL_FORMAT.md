@@ -2,99 +2,91 @@
 
 **Format name:** ShineStream Plugin Package  
 **Extension:** `.sspl`  
-**Specification status:** Initial draft for implementation review  
-**Compatibility goal:** Replace the legacy `.bex` extension while retaining its useful package capabilities and addon metadata model.
+**Specification status:** Implemented compatibility baseline; runtime expansion remains separate.
 
-## 1. Package container
+## 1. Compatibility-first package layout
 
-An SSPL file is a ZIP-compatible archive with the `.sspl` extension. The archive must contain exactly one root `manifest.json`. Paths are relative to the archive root.
+An SSPL package is a ZIP archive renamed to `.sspl`. The importer reuses ShineStream's existing local ZIP-addon pipeline rather than introducing a second, incompatible addon model.
 
-Suggested layout:
+The supported baseline is:
 
 ```text
 example-addon.sspl
-├── manifest.json
-├── icon.png                 (optional)
-├── assets/                  (optional)
-├── wasm/                    (optional)
-│   └── addon.wasm
-├── python/                  (optional; Android runtime only in this phase)
-│   └── main.py
-└── scripts/                 (optional)
+├── manifest.json       Required; existing Stremio-style addon manifest
+├── index.js            Default script entry; exports handle(request)
+├── assets/             Optional addon assets
+├── bin/                Optional packaged programs
+└── ...                 Other package files retained on disk
 ```
 
-The package can contain a WASM entry point, a Python entry point, or both. The runtime selected by the manifest must be available on the current platform. A missing runtime must produce a clear unsupported-runtime error; do not silently substitute another runtime.
+A single wrapping directory is accepted for compatibility with existing packages. Otherwise, `manifest.json` must be at the archive root.
 
-## 2. Manifest
+The importer accepts `.sspl` and the existing `.adinst` extension as a compatibility alias during migration. New packages should use `.sspl`. The repository's actual legacy importer is ADINST-based; a separate historical `.bex` layout has not yet been verified, so the importer does not claim to support arbitrary BEX archives.
 
-The manifest is UTF-8 JSON. Version 1 requires the following fields:
+## 2. Manifest compatibility
+
+The required manifest fields remain compatible with the existing addon parser:
+
+- `id`: stable addon identifier.
+- `name`: display name.
+- `resources`: non-empty resource declaration.
+
+The existing addon fields such as `version`, `description`, `types`, `idPrefixes`, `catalogs`, `logo` and `behaviorHints` remain available and are preserved as part of the manifest text.
+
+Example:
 
 ```json
 {
-  "format": "sspl",
-  "formatVersion": 1,
-  "id": "org.example.sample-addon",
-  "name": "Sample Addon",
+  "id": "org.example.music-addon",
+  "name": "Example Music Addon",
   "version": "1.0.0",
-  "description": "An example ShineStream addon.",
-  "author": "Example Author",
-  "runtime": {
-    "type": "wasm",
-    "entry": "wasm/addon.wasm"
-  },
-  "permissions": [],
-  "capabilities": []
+  "description": "Example addon.",
+  "resources": ["catalog", "meta", "stream"],
+  "types": ["music"],
+  "main": "index.js",
+  "nuvio": {
+    "permissions": [],
+    "settings": [],
+    "playerActions": [],
+    "programs": {}
+  }
 }
 ```
 
-### Required fields
+The optional `main` field selects the JavaScript entry file; it defaults to `index.js`. The entry module must expose `handle(request)` through `module.exports` or the global scope.
 
-| Field | Type | Meaning |
-|---|---|---|
-| `format` | string | Must be `sspl`. |
-| `formatVersion` | integer | Manifest contract version; currently `1`. |
-| `id` | string | Stable reverse-domain addon identifier. |
-| `name` | string | Human-readable addon name. |
-| `version` | string | Semantic version of the addon. |
-| `description` | string | Short explanation of the addon. |
-| `author` | string | Addon author or publisher. |
-| `runtime` | object | Runtime type and package-relative entry point. |
-| `permissions` | array | Requested permissions; empty when none are needed. |
-| `capabilities` | array | Declared addon features. |
+## 3. Existing addon capabilities
 
-Supported runtime type values in this phase:
-- `wasm`: existing WASM runtime/API; compatibility must be preserved.
-- `python`: Android Python runtime hosted by Chaquopy.
+The importer retains the existing `nuvio` extension metadata:
 
-## 3. Permissions and capabilities
+- `permissions`: permission requests, including program execution, Python access, player UI actions and preroll integration.
+- `settings`: addon-defined settings.
+- `playerActions`: player actions, subject to the player UI permission.
+- `programs`: per-ABI paths to packaged executable tools, subject to the programs permission.
 
-Permissions must be declared in the manifest and presented to the user before activation when they grant access to user data, network access, or platform resources. Unknown permissions must not be granted automatically.
+Python is available through the existing Android Chaquopy host and the JavaScript `nuvio.python` bridge when the addon has the required permission. This phase targets Android Mobile only; there is no Desktop or TV runtime target.
 
-Capabilities describe what the addon provides (for example, metadata providers, library tools, playback integrations or UI extensions). They do not grant permissions by themselves.
+The current repository's `WasmBridge` is a placeholder, not a functioning package execution engine. SSPL import must not advertise WASM execution as implemented until a real runtime and ABI are present. Existing WASM-related source and APIs must not be removed as part of this importer work.
 
-The exact permission and capability identifiers must be registered in the implementation's central allowlist. An addon cannot invent a permission by adding a string to its manifest.
+## 4. Archive validation
 
-## 4. Validation and safety
+The Android importer must:
 
-Installers and importers must:
-- Reject archives with duplicate or ambiguous manifest paths.
-- Reject absolute paths, parent-directory traversal and paths escaping the extraction root.
-- Enforce configurable compressed and expanded size limits.
-- Validate JSON types, required fields, identifier syntax, version syntax and entry-point existence.
-- Reject unsupported format versions and runtime types with actionable errors.
-- Never execute code during import, inspection, preview or installation.
-- Require explicit user action to enable an addon.
-- Keep addon data in an isolated per-addon directory.
-- Apply runtime and permission policy before execution.
+- Reject empty packages and packages without `manifest.json`.
+- Reject duplicate archive paths.
+- Reject absolute paths, Windows drive paths, empty path segments, `.` and `..` traversal segments.
+- Enforce the existing archive entry-count, package-size, per-file-size and script-size limits.
+- Validate the manifest JSON, required fields and entry-point existence before installation.
+- Never execute addon code during inspection or installation.
+- Keep installed files and addon working data in the existing per-addon directories.
+- Require the user's explicit confirmation before installation.
 
-## 5. Lifecycle
+## 5. Installation and compatibility
 
-The addon manager should expose explicit states such as discovered, installed, disabled, enabled, update-available and error. Installation, update, enable, disable and uninstall are separate operations. Updates must not silently broaden an addon's granted permissions.
+The importer continues to use the existing local addon registry and runtime, preserving installed addon behavior, settings, packaged programs and update identity. The existing `.adinst` extension remains accepted for migration; the cache filename and new user-facing package extension use `.sspl`.
 
-## 6. Backward compatibility
+Historical `.bex` support remains pending an inventory of actual BEX packages and their manifest/runtime structure. Do not reinterpret a BEX manifest by guessing.
 
-The `.sspl` extension is the new package extension. Existing `.bex` packages should be supported through a compatibility importer only after the repository's actual legacy package structure has been inventoried. Do not guess or rewrite legacy manifests. A migration must preserve addon identity, metadata, assets and supported runtime entry points.
+## 6. Future format evolution
 
-## 7. Versioning
-
-The `formatVersion` field versions this package contract independently of an addon's own `version`. Future incompatible manifest changes require a new format version and an explicit migration path.
+A future incompatible manifest revision must introduce an explicit format-version field and migration path. Do not require a new manifest schema merely to change the archive extension while the compatibility baseline is being established.
