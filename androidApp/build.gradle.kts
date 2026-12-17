@@ -160,8 +160,8 @@ android {
 }
 
 androidComponents {
-    onVariants(selector().withBuildType("debug")) { variant ->
-        variant.applicationId.set("com.aquastub.shinestreamdbg")
+    beforeVariants(selector().withBuildType("debug")) { variantBuilder ->
+        variantBuilder.applicationId.set("com.aquastub.shinestreamdbg")
     }
 }
 
