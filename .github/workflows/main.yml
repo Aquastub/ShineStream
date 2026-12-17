@@ -1,0 +1,117 @@
+name: "Build & Release"
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: Choose the Android build to produce
+        required: true
+        type: choice
+        options: [Debug, Release]
+        default: Debug
+permissions:
+  contents: read
+jobs:
+  build-android:
+    name: Build ShineStream Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      BUILD_TYPE: ${{ inputs.build_type }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Python for Chaquopy
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      - name: Configure Gradle memory
+        run: |
+          mkdir -p "$HOME/.gradle"
+          {
+            echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+            echo "kotlin.daemon.jvmargs=-Xmx3g"
+          } >> "$HOME/.gradle/gradle.properties"
+      - name: Configure runtime properties and persistent signing
+        env:
+          RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.NUVIO_RELEASE_KEYSTORE_BASE64 }}
+          GOOGLE_CLIENT_ID: ${{ secrets.RESHAPED_GOOGLE_TV_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.RESHAPED_GOOGLE_TV_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          : > local.properties
+          if [[ -n "$RELEASE_PROPERTIES_BASE64" ]]; then
+            printf '%s' "$RELEASE_PROPERTIES_BASE64" | base64 --decode > local.properties
+            sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
+          fi
+          if [[ -n "$RELEASE_KEYSTORE_BASE64" ]]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/shinestream-signing.jks"
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            printf '\nNUVIO_RELEASE_STORE_FILE=%s\n' "$KEYSTORE_PATH" >> local.properties
+          elif [[ "$BUILD_TYPE" == "Release" ]]; then
+            echo "NUVIO_RELEASE_KEYSTORE_BASE64 secret is required for Release builds." >&2
+            exit 1
+          else
+            echo "::warning::Persistent signing key is missing; Debug APK will use the default debug certificate."
+          fi
+          if [[ -n "$GOOGLE_CLIENT_ID" && -n "$GOOGLE_CLIENT_SECRET" ]]; then
+            printf '\nRESHAPED_GOOGLE_TV_CLIENT_ID=%s\nRESHAPED_GOOGLE_TV_CLIENT_SECRET=%s\n' "$GOOGLE_CLIENT_ID" "$GOOGLE_CLIENT_SECRET" >> local.properties
+          fi
+      - name: Extract app version
+        id: version
+        run: |
+          VERSION=$(sed -nE 's/^[[:space:]]*MARKETING_VERSION[[:space:]]*=[[:space:]]*([^[:space:]]+).*/\1/p' iosApp/Configuration/Version.xcconfig | head -n 1)
+          VERSION_CODE=$(sed -nE 's/^[[:space:]]*CURRENT_PROJECT_VERSION[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' iosApp/Configuration/Version.xcconfig | head -n 1)
+          test -n "$VERSION"
+          test -n "$VERSION_CODE"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+      - name: Build Debug APK
+        if: inputs.build_type == 'Debug'
+        run: ./gradlew :androidApp:assembleFullDebug --stacktrace
+      - name: Build Release APKs
+        if: inputs.build_type == 'Release'
+        run: ./gradlew :androidApp:assembleFullRelease --stacktrace
+      - name: Verify and stage APKs
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$BUILD_TOOLS/apksigner"
+          mkdir -p dist
+          if [[ "$BUILD_TYPE" == "Debug" ]]; then
+            mapfile -t APKS < <(find androidApp/build/outputs/apk/full/debug -maxdepth 1 -type f -name '*.apk' | sort)
+          else
+            mapfile -t APKS < <(find androidApp/build/outputs/apk/full/release -maxdepth 1 -type f -name '*.apk' | sort)
+          fi
+          if (( ${#APKS[@]} == 0 )); then
+            echo "No APKs were produced." >&2
+            exit 1
+          fi
+          for APK in "${APKS[@]}"; do
+            "$BUILD_TOOLS/apksigner" verify "$APK"
+            cp "$APK" "dist/ShineStream-${BUILD_TYPE}-v${VERSION}+${VERSION_CODE}-$(basename "$APK")"
+          done
+          printf '%s\n' "$GITHUB_RUN_NUMBER" > dist/build-number.txt
+      - name: Upload Android Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShineStream-Android-${{ inputs.build_type }}
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -f local.properties "$RUNNER_TEMP/shinestream-signing.jks"
