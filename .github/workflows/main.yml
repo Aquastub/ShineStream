@@ -48,21 +48,16 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.RESHAPED_GOOGLE_TV_CLIENT_SECRET }}
         run: |
           set -euo pipefail
-          : > local.properties
-          if [[ -n "$RELEASE_PROPERTIES_BASE64" ]]; then
-            printf '%s' "$RELEASE_PROPERTIES_BASE64" | base64 --decode > local.properties
-            sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
-          fi
-          if [[ -n "$RELEASE_KEYSTORE_BASE64" ]]; then
-            KEYSTORE_PATH="$RUNNER_TEMP/shinestream-signing.jks"
-            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-            printf '\nNUVIO_RELEASE_STORE_FILE=%s\n' "$KEYSTORE_PATH" >> local.properties
-          elif [[ "$BUILD_TYPE" == "Release" ]]; then
-            echo "NUVIO_RELEASE_KEYSTORE_BASE64 secret is required for Release builds." >&2
+          if [[ -z "$RELEASE_PROPERTIES_BASE64" || -z "$RELEASE_KEYSTORE_BASE64" ]]; then
+            echo "NUVIO_LOCAL_PROPERTIES_BASE64 and NUVIO_RELEASE_KEYSTORE_BASE64 are required for every build." >&2
+            echo "A stable signing identity is mandatory so Debug builds can update consistently." >&2
             exit 1
-          else
-            echo "::warning::Persistent signing key is missing; Debug APK will use the default debug certificate."
           fi
+          printf '%s' "$RELEASE_PROPERTIES_BASE64" | base64 --decode > local.properties
+          sed -i -E '/^[[:space:]]*(sdk\.dir|NUVIO_RELEASE_STORE_FILE)[[:space:]]*=/d' local.properties
+          KEYSTORE_PATH="$RUNNER_TEMP/shinestream-signing.jks"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          printf '\nNUVIO_RELEASE_STORE_FILE=%s\n' "$KEYSTORE_PATH" >> local.properties
           if [[ -n "$GOOGLE_CLIENT_ID" && -n "$GOOGLE_CLIENT_SECRET" ]]; then
             printf '\nRESHAPED_GOOGLE_TV_CLIENT_ID=%s\nRESHAPED_GOOGLE_TV_CLIENT_SECRET=%s\n' "$GOOGLE_CLIENT_ID" "$GOOGLE_CLIENT_SECRET" >> local.properties
           fi
