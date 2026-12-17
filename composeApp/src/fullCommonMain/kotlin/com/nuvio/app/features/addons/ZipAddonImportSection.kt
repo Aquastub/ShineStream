@@ -82,7 +82,7 @@ internal fun ZipAddonImportSection() {
     val wrongExtensionMessage = stringResource(Res.string.addons_zip_wrong_extension)
     val invalidMessage = stringResource(Res.string.addons_zip_invalid)
     val pickZip = rememberZipAddonPicker { path, fileName ->
-        state = if (!fileName.endsWith(".adinst", ignoreCase = true)) {
+        state = if (!(fileName.endsWith(".sspl", ignoreCase = true) || fileName.endsWith(".adinst", ignoreCase = true))) {
             ZipImportState.Done(message = wrongExtensionMessage, success = false)
         } else {
             val inspection = ZipAddonManager.inspect(path)
