@@ -51,7 +51,7 @@ internal object ZipAddonPlatform {
             val safe = safeName(entry.name)
             require(names.add(safe)) { "The package contains duplicate paths" }
         }
-        require(names.isNotEmpty()) { "The file is empty or not a valid ADINST (ZIP) package" }
+        require(names.isNotEmpty()) { "The file is empty or not a valid SSPL (ZIP) package" }
         names
     }
 
@@ -197,10 +197,15 @@ internal object ZipAddonPlatform {
     /** Only the manifest and the addon's JavaScript are needed in memory; everything else stays on disk. */
     private fun isScriptOrManifest(name: String): Boolean = name.endsWith(".json") || name.endsWith(".js")
 
-    /** Rejects absolute paths and "..", so a package cannot write outside its addon folder. */
+    /** Rejects absolute paths and traversal before any archive entry is read or extracted. */
     private fun safeName(raw: String): String {
-        val name = raw.replace('\\', '/').trimStart('/')
-        require(name.split('/').none { it == ".." }) { "The package contains an unsafe path" }
+        val name = raw.replace('\\', '/')
+        require(name.isNotBlank() && !name.startsWith('/') && !Regex("^[A-Za-z]:").containsMatchIn(name)) {
+            "The package contains an unsafe path"
+        }
+        require(name.split('/').none { it.isBlank() || it == "." || it == ".." }) {
+            "The package contains an unsafe path"
+        }
         return name
     }
 }
