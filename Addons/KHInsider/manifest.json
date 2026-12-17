@@ -1,0 +1,36 @@
+{
+  "id": "org.shinestream.khinsider",
+  "version": "1.0.0",
+  "name": "KHInsider",
+  "description": "Browse video game music albums indexed by KHInsider. Opens album pages on the original website.",
+  "resources": [
+    "catalog",
+    "meta"
+  ],
+  "types": [
+    "music"
+  ],
+  "idPrefixes": [
+    "khinsider:album:"
+  ],
+  "catalogs": [
+    {
+      "type": "music",
+      "id": "khinsider-search",
+      "name": "KHInsider Search",
+      "extra": [
+        {
+          "name": "search",
+          "isRequired": true
+        }
+      ]
+    }
+  ],
+  "logo": "https://downloads.khinsider.com/favicon.ico",
+  "behaviorHints": {
+    "configurable": false,
+    "configurationRequired": false,
+    "adult": false,
+    "p2p": false
+  }
+}
