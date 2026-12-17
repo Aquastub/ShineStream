@@ -6,7 +6,9 @@
 def buildsLegacyBridge = "true".equalsIgnoreCase(providers.gradleProperty("nuvio.reshaped.legacyBridge").getOrNull())
 
 android.buildFeatures.resValues = true
-android.defaultConfig.applicationId = buildsLegacyBridge ? "com.nuvio.app" : "com.aquastub.shinestream"
+if (buildsLegacyBridge) {
+    android.defaultConfig.applicationId = "com.nuvio.app"
+}
 if (buildsLegacyBridge) {
     android.defaultConfig.resValue("string", "app_name", "Nuvio (old)")
     // The bridge is a single universal APK.
