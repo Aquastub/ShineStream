@@ -14,13 +14,13 @@ The existing Kotlin Multiplatform / Compose Multiplatform application remains th
 
 **In scope now**
 - Android phones and tablets (touch-first).
-- Android TV / Google TV (remote and focus-first), where supported by the current application target.
 
 **Not in scope for this phase**
+- Android TV / Google TV.
 - Desktop application support and a Desktop Python runtime.
 - Desktop-specific UI, packaging, distribution or release workflows.
 
-The existing Desktop source set is not being deleted or broken as part of this phase. It is simply not an active target for new ShineStream feature work. Revisit it only when explicitly prioritized.
+Existing non-Android source sets are not being deleted or broken as part of this phase. They are simply not active targets for new ShineStream feature work. Revisit them only when explicitly prioritized.
 
 ## Existing technical foundation
 
@@ -62,7 +62,7 @@ Owns authenticated account sync for user-selected data such as settings, playlis
 
 Owns Android-adaptive experiences:
 - Mobile: touch-first phone and tablet UI.
-- TV: remote/focus-first layout where supported by the app target.
+
 
 ## Implementation sequence
 
@@ -71,7 +71,7 @@ Owns Android-adaptive experiences:
 3. **Android Python adapter:** integrate with the existing Chaquopy configuration behind a shared runtime contract. Do not silently fall back between runtimes.
 4. **Music domain:** map existing library/playback code to music domain boundaries and add missing models incrementally.
 5. **Sync:** specify data ownership, schema versioning, conflict policy and credential handling before enabling cloud writes.
-6. **Android UX:** evolve Mobile and TV independently while reusing shared domain and playback services.
+6. **Android UX:** evolve the touch-first Mobile experience while reusing shared domain and playback services.
 
 ## Engineering rules
 
