@@ -7,6 +7,7 @@ import com.nuvio.app.core.storage.ProfileScopedKey
 actual object LibraryDisplaySettingsStorage {
     private const val preferencesName = "nuvio_library_display_settings"
     private const val payloadKey = "library_display_settings_payload"
+    private const val playlistsKey = "music_playlists_payload"
 
     private var preferences: SharedPreferences? = null
 
@@ -22,5 +23,12 @@ actual object LibraryDisplaySettingsStorage {
             ?.edit()
             ?.putString(ProfileScopedKey.of(payloadKey), payload)
             ?.apply()
+    }
+
+    actual fun loadMusicPlaylists(): String? =
+        preferences?.getString(ProfileScopedKey.of(playlistsKey), null)
+
+    actual fun saveMusicPlaylists(payload: String) {
+        preferences?.edit()?.putString(ProfileScopedKey.of(playlistsKey), payload)?.apply()
     }
 }
