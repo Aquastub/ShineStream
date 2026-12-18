@@ -140,7 +140,7 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
                                 playlist?.let {
                                     MusicPlaylistRepository.addTrack(
                                         it.id,
-                                        MusicPlaylistTrack(entry.id, entry.name, entry.addonName, entry.poster),
+                                        MusicPlaylistTrack("${entry.addonId}:${entry.id}", entry.name, entry.addonName, entry.poster),
                                     )
                                     downloadFeedback = "Added to ${it.name}"
                                 }
