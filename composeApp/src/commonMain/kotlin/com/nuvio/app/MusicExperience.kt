@@ -35,6 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.music.MusicCatalogRepository
 import com.nuvio.app.features.downloads.DownloadEnqueueResult
+import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.music.MusicPlaylistRepository
+import com.nuvio.app.features.music.MusicPlaylistTrack
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +62,7 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
     var downloadFeedback by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
+        MusicPlaylistRepository.load()
         MusicCatalogRepository.load()
     }
 
@@ -116,17 +120,33 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
                                 Text(it, color = MusicMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        Button(onClick = {
-                            scope.launch {
-                                downloadFeedback = when (MusicCatalogRepository.download(entry)) {
-                                    DownloadEnqueueResult.Started -> "Download started: ${entry.name}"
-                                    DownloadEnqueueResult.Replaced -> "Download restarted: ${entry.name}"
-                                    DownloadEnqueueResult.MissingUrl -> "This add-on did not provide a direct audio file."
-                                    DownloadEnqueueResult.UnsupportedFormat -> "This audio format cannot be downloaded."
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Button(onClick = {
+                                scope.launch {
+                                    downloadFeedback = when (MusicCatalogRepository.download(entry)) {
+                                        DownloadEnqueueResult.Started -> "Download started: ${entry.name}"
+                                        DownloadEnqueueResult.Replaced -> "Download restarted: ${entry.name}"
+                                        DownloadEnqueueResult.MissingUrl -> "This add-on did not provide a direct audio file."
+                                        DownloadEnqueueResult.UnsupportedFormat -> "This audio format cannot be downloaded."
+                                    }
                                 }
+                            }) {
+                                Text("↓")
                             }
-                        }) {
-                            Text("↓")
+                            Button(onClick = {
+                                MusicPlaylistRepository.load()
+                                val playlist = MusicPlaylistRepository.playlists.value.firstOrNull()
+                                    ?: MusicPlaylistRepository.create("Favorites")
+                                playlist?.let {
+                                    MusicPlaylistRepository.addTrack(
+                                        it.id,
+                                        MusicPlaylistTrack(entry.id, entry.name, entry.addonName, entry.poster),
+                                    )
+                                    downloadFeedback = "Added to ${it.name}"
+                                }
+                            }) {
+                                Text("+")
+                            }
                         }
                     }
                 }
@@ -146,13 +166,22 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
 @Composable
 internal fun MusicLibraryScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
     var selectedFilter by remember { mutableIntStateOf(0) }
+    var newPlaylistName by remember { mutableStateOf("") }
     val filters = listOf("PLAYLISTS", "ALBUMS", "DOWNLOADS")
-    val tracks = listOf(
+    val playlists by MusicPlaylistRepository.playlists.collectAsStateWithLifecycle()
+    val downloads by DownloadsRepository.uiState.collectAsStateWithLifecycle()
+    val sampleAlbums = listOf(
         "Knuckles' Chaotix" to "Sega · Original Soundtrack",
         "Stardust Speedway" to "Sonic CD · Soundtrack",
         "Quartz Quadrant" to "Sonic CD · Soundtrack",
         "Palmtree Panic" to "Sonic CD · Soundtrack",
     )
+
+    LaunchedEffect(Unit) {
+        MusicPlaylistRepository.load()
+        DownloadsRepository.ensureLoaded()
+    }
+
     Column(modifier.fillMaxSize().background(MusicBackground).padding(horizontal = 22.dp, vertical = 26.dp)) {
         Text("LIBRARY", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(22.dp))
@@ -169,23 +198,99 @@ internal fun MusicLibraryScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier
             }
         }
         Spacer(Modifier.height(24.dp))
-        Text(if (selectedFilter == 0) "YOUR PLAYLISTS" else if (selectedFilter == 1) "YOUR ALBUMS" else "OFFLINE MUSIC", color = MusicMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text(
+            if (selectedFilter == 0) "YOUR PLAYLISTS" else if (selectedFilter == 1) "YOUR ALBUMS" else "OFFLINE MUSIC",
+            color = MusicMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp,
+        )
         Spacer(Modifier.height(12.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-            items(tracks) { (title, subtitle) ->
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .clickable(onClick = onOpenNowPlaying).padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AlbumArtwork(Modifier.size(48.dp))
-                    Spacer(Modifier.width(13.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(4.dp))
-                        Text(subtitle, color = MusicMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (selectedFilter == 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    label = { Text("Playlist name") },
+                )
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = {
+                    if (MusicPlaylistRepository.create(newPlaylistName) != null) newPlaylistName = ""
+                }) { Text("Create") }
+            }
+            Spacer(Modifier.height(12.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                items(playlists, key = { it.id }) { playlist ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .background(MusicSurface).padding(12.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(playlist.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text("${playlist.tracks.size} tracks", color = MusicMuted, fontSize = 11.sp)
+                            }
+                            Text("×", color = MusicMuted, fontSize = 20.sp, modifier = Modifier.clickable {
+                                MusicPlaylistRepository.remove(playlist.id)
+                            }.padding(horizontal = 8.dp))
+                        }
+                        playlist.tracks.forEach { track ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable(onClick = onOpenNowPlaying).padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AlbumArtwork(Modifier.size(38.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(track.title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(track.artist, color = MusicMuted, fontSize = 10.sp, maxLines = 1)
+                                }
+                                Text("−", color = MusicMuted, modifier = Modifier.clickable {
+                                    MusicPlaylistRepository.removeTrack(playlist.id, track.id)
+                                }.padding(8.dp))
+                            }
+                        }
                     }
-                    Text("•••", color = MusicMuted, fontSize = 18.sp)
+                }
+                if (playlists.isEmpty()) item {
+                    Text("Create a playlist, then use + on a catalog item to add it.", color = MusicMuted, fontSize = 13.sp)
+                }
+            }
+        } else if (selectedFilter == 1) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                items(sampleAlbums) { (title, subtitle) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenNowPlaying).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AlbumArtwork(Modifier.size(48.dp))
+                        Spacer(Modifier.width(13.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(4.dp))
+                            Text(subtitle, color = MusicMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        } else {
+            val musicDownloads = downloads.items.filter { it.contentType == "music" }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                items(musicDownloads, key = { it.id }) { item ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AlbumArtwork(Modifier.size(48.dp))
+                        Spacer(Modifier.width(13.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(item.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.streamSubtitle ?: item.providerName, color = MusicMuted, fontSize = 11.sp, maxLines = 1)
+                        }
+                        Text(item.status.name, color = MusicAccent, fontSize = 10.sp)
+                    }
+                }
+                if (musicDownloads.isEmpty()) item {
+                    Text("Downloaded music will appear here.", color = MusicMuted, fontSize = 13.sp)
                 }
             }
         }
