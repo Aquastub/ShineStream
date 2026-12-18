@@ -39,6 +39,7 @@ object MusicCatalogRepository {
 
     suspend fun load(search: String = "") = withContext(Dispatchers.Default) {
         AddonRepository.initialize()
+        AddonRepository.awaitManifestsLoaded()
         val addons = AddonRepository.uiState.value.addons
             .filter { it.enabled && it.manifest != null }
         val catalogs = addons.flatMap { addon ->
