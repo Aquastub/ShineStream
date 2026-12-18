@@ -80,11 +80,11 @@ internal fun MusicLibraryScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
             items(tracks) { (title, subtitle) ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MusicSurface)
-                        .clickable(onClick = onOpenNowPlaying).padding(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable(onClick = onOpenNowPlaying).padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AlbumArtwork(Modifier.size(54.dp))
+                    AlbumArtwork(Modifier.size(48.dp))
                     Spacer(Modifier.width(13.dp))
                     Column(Modifier.weight(1f)) {
                         Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
