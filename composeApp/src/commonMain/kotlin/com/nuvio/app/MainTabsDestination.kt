@@ -129,8 +129,6 @@ internal fun MainTabsDestination(
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
                 Column {
-                    MusicMiniPlayer(onClick = { onTabSelected(AppScreenTab.Home) })
-
                     if (!usePillNav && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting == NavBarStyle.CLASSIC) {
                         NuvioClassicNavigationBar {
                             NavItem(
