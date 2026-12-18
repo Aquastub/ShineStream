@@ -44,39 +44,8 @@ private val MusicAccent = Color(0xFFB8E986)
 
 @Composable
 internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize().background(MusicBackground).padding(horizontal = 22.dp, vertical = 26.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("SHINESTREAM", color = MusicAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Spacer(Modifier.weight(1f))
-            Text("♫", color = MusicMuted, fontSize = 24.sp)
-        }
-        Spacer(Modifier.height(36.dp))
-        Text("Your music starts here.", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text("Add catalogs to fill your listening space.", color = MusicMuted, fontSize = 14.sp)
-        Spacer(Modifier.height(28.dp))
-        Box(
-            modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp))
-                .background(
-                    Brush.linearGradient(listOf(Color(0xFF25352A), Color(0xFF18231D), Color(0xFF141916))),
-                ).clickable(onClick = onOpenNowPlaying),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("♫", color = MusicAccent, fontSize = 54.sp)
-                Spacer(Modifier.height(14.dp))
-                Text("THIS IS WHERE CATALOGS GO", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp)
-                Spacer(Modifier.height(7.dp))
-                Text("Connect a music catalog to get started", color = MusicMuted, fontSize = 12.sp)
-            }
-        }
-        Spacer(Modifier.height(18.dp))
-        Text("RECENTLY PLAYED", color = MusicMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-        Spacer(Modifier.height(8.dp))
-        Text("Your recent albums and tracks will appear here.", color = MusicMuted, fontSize = 13.sp)
-        Spacer(Modifier.height(104.dp))
+    Box(modifier = modifier.fillMaxSize().background(MusicBackground), contentAlignment = Alignment.Center) {
+        Text("This is where catalogs go", color = MusicMuted, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -133,8 +102,8 @@ internal fun MusicLibraryScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier
 @Composable
 internal fun MusicMiniPlayer(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF222B25))
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = modifier.fillMaxWidth().background(MusicSurface)
+            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AlbumArtwork(Modifier.size(42.dp))
@@ -143,9 +112,11 @@ internal fun MusicMiniPlayer(onClick: () -> Unit, modifier: Modifier = Modifier)
                 Text("Knuckles' Chaotix", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Text("Sega · Sega 32X", color = MusicMuted, fontSize = 10.sp, maxLines = 1)
             }
-            Text("◀", color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 9.dp))
-            Text("Ⅱ", color = MusicAccent, fontSize = 19.sp, modifier = Modifier.padding(horizontal = 9.dp))
-            Text("▶", color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 9.dp))
+            Text("↻", color = MusicMuted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 5.dp))
+            Text("◀", color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 5.dp))
+            Text("Ⅱ", color = MusicAccent, fontSize = 19.sp, modifier = Modifier.padding(horizontal = 5.dp))
+            Text("▶", color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 5.dp))
+            Text("♪", color = MusicMuted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 5.dp))
         }
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(Color(0xFF47534A))) {
@@ -161,9 +132,8 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
     var playing by remember { mutableIntStateOf(1) }
     var loop by remember { mutableIntStateOf(0) }
     Column(
-        modifier = modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF29392D), MusicBackground, MusicBackground)),
-        ).padding(horizontal = 24.dp, vertical = 18.dp),
+        modifier = modifier.fillMaxSize().background(MusicBackground)
+            .padding(horizontal = 24.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
