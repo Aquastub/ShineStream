@@ -2,7 +2,6 @@ package com.nuvio.app.features.music
 
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.fetchAddonResponseText
-import com.nuvio.app.features.addons.isLocalAddonUrl
 import com.nuvio.app.features.downloads.DownloadEnqueueResult
 import com.nuvio.app.features.downloads.DownloadsRepository
 import io.ktor.http.encodeURLParameter
@@ -67,11 +66,7 @@ object MusicCatalogRepository {
                     add("search=${search.encodeURLParameter()}")
                 }
             }
-            val base = if (addon.manifestUrl.isLocalAddonUrl()) {
-                addon.manifestUrl.substringBeforeLast('/') + "/"
-            } else {
-                addon.manifestUrl.substringBeforeLast('/') + "/"
-            }
+            val base = addon.manifestUrl.substringBeforeLast('/') + "/"
             val path = buildString {
                 append(base)
                 append("catalog/music/")
@@ -137,7 +132,7 @@ object MusicCatalogRepository {
         DownloadsRepository.enqueueMusic(
             trackId = entry.id,
             title = entry.name,
-            artist = entry.addonName,
+            artist = stream.second ?: entry.addonName,
             addonName = entry.addonName,
             sourceUrl = stream.first,
             poster = entry.poster,
