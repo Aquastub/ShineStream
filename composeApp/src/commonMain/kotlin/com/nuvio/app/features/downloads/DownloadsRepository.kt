@@ -109,6 +109,65 @@ object DownloadsRepository {
         return resolvedUri
     }
 
+    /** Enqueues a direct, non-segmented audio file supplied by a music addon. */
+    fun enqueueMusic(
+        trackId: String,
+        title: String,
+        artist: String?,
+        addonName: String,
+        sourceUrl: String,
+        poster: String? = null,
+    ): DownloadEnqueueResult {
+        ensureLoaded()
+        val url = sourceUrl.trim()
+        if (url.isBlank()) return DownloadEnqueueResult.MissingUrl
+        if (!url.isSupportedDownloadUrl()) return DownloadEnqueueResult.UnsupportedFormat
+
+        val parentId = "music:${trackId.trim()}"
+        val now = DownloadsClock.nowEpochMs()
+        val currentItems = _uiState.value.items.toMutableList()
+        val existing = currentItems.firstOrNull { it.logicalContentKey == "$parentId|movie" }
+        val replaced = existing != null
+        if (existing != null) {
+            activeHandles.remove(existing.id)?.cancel()
+            DownloadsPlatformDownloader.removeFile(playableLocalFileUri(existing) ?: existing.localFileUri)
+            DownloadsPlatformDownloader.removePartialFile(existing.fileName)
+            currentItems.removeAll { it.id == existing.id }
+        }
+
+        val downloadId = nextDownloadId(now)
+        val item = DownloadItem(
+            id = downloadId,
+            contentType = "music",
+            parentMetaId = parentId,
+            parentMetaType = "music",
+            videoId = trackId,
+            title = title,
+            poster = poster,
+            streamTitle = title,
+            streamSubtitle = artist,
+            providerName = addonName,
+            sourceUrl = url,
+            fileName = buildFileName(
+                title = title,
+                seasonNumber = null,
+                episodeNumber = null,
+                episodeTitle = null,
+                fallbackTitle = title,
+                sourceUrl = url,
+                downloadId = downloadId,
+            ),
+            status = DownloadStatus.Downloading,
+            createdAtEpochMs = now,
+            updatedAtEpochMs = now,
+        )
+        currentItems.add(0, item)
+        publish(currentItems)
+        persist()
+        startDownload(item)
+        return if (replaced) DownloadEnqueueResult.Replaced else DownloadEnqueueResult.Started
+    }
+
     fun enqueueFromStream(
         contentType: String,
         videoId: String,
