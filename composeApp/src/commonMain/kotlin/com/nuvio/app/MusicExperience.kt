@@ -18,15 +18,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.music.MusicCatalogRepository
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,8 +52,76 @@ private val MusicAccent = Color(0xFFB8E986)
 
 @Composable
 internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize().background(MusicBackground), contentAlignment = Alignment.Center) {
-        Text("This is where catalogs go", color = MusicMuted, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    var search by remember { mutableStateOf("") }
+    val catalogState by MusicCatalogRepository.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        MusicCatalogRepository.load()
+    }
+
+    Column(
+        modifier = modifier.fillMaxSize().background(MusicBackground).padding(horizontal = 22.dp, vertical = 24.dp),
+    ) {
+        Text("HOME", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(18.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("Search music catalogs") },
+            )
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { scope.launch { MusicCatalogRepository.load(search.trim()) } }) {
+                Text("Search")
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        Text("ADD-ON CATALOGS", color = MusicMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Spacer(Modifier.height(12.dp))
+        when {
+            catalogState.loading -> Text("Loading catalogs…", color = MusicMuted, fontSize = 13.sp)
+            !catalogState.hasCatalogs -> Text(
+                "No music catalogs yet. Install a music add-on in Settings → Add-ons.",
+                color = MusicMuted,
+                fontSize = 13.sp,
+            )
+            catalogState.entries.isEmpty() -> Text(
+                if (search.isBlank()) "Search to load catalogs that require a query." else "No results found.",
+                color = MusicMuted,
+                fontSize = 13.sp,
+            )
+            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(catalogState.entries, key = { "${it.addonId}|${it.id}" }) { entry ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MusicSurface)
+                            .clickable(onClick = onOpenNowPlaying)
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AlbumArtwork(Modifier.size(54.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(entry.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(3.dp))
+                            Text(entry.addonName + " · " + entry.catalogName, color = MusicMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            entry.description?.let {
+                                Spacer(Modifier.height(3.dp))
+                                Text(it, color = MusicMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        catalogState.error?.let {
+            Spacer(Modifier.height(10.dp))
+            Text(it, color = Color(0xFFE6A09A), fontSize = 11.sp)
+        }
     }
 }
 
