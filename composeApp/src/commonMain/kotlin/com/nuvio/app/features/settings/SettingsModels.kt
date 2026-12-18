@@ -121,7 +121,7 @@ internal enum class SettingsPage(
     Addons(
         titleRes = Res.string.compose_settings_page_addons,
         category = SettingsCategory.General,
-        parentPage = ContentDiscovery,
+        parentPage = Root,
     ),
     Plugins(
         titleRes = Res.string.compose_settings_page_plugins,
