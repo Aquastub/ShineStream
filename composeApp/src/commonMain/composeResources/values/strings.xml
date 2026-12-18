@@ -500,9 +500,9 @@
     <string name="compose_search_recent_searches">Recent Searches</string>
     <string name="compose_search_remove_recent_search">Remove recent search</string>
     <string name="compose_settings_category_about">About</string>
-    <string name="compose_settings_category_general">General</string>
+    <string name="compose_settings_category_general">Music</string>
     <string name="compose_settings_page_account">Account</string>
-    <string name="compose_settings_page_addons">Addons</string>
+    <string name="compose_settings_page_addons">Music Add-ons</string>
     <string name="compose_settings_page_advanced">Advanced</string>
     <string name="compose_settings_page_appearance">Layout</string>
     <string name="compose_settings_page_content_discovery">Content &amp; Discovery</string>
