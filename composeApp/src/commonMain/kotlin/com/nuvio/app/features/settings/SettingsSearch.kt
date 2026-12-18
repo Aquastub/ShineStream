@@ -108,7 +108,6 @@ internal fun settingsSearchEntries(
     val trackingPage = stringResource(Res.string.compose_settings_page_tracking)
     val layoutPage = stringResource(Res.string.compose_settings_page_appearance)
     val advancedPage = stringResource(Res.string.compose_settings_page_advanced)
-    val contentDiscoveryPage = stringResource(Res.string.compose_settings_page_content_discovery)
     val playbackPage = stringResource(Res.string.compose_settings_page_playback)
     val streamsPage = stringResource(Res.string.compose_settings_page_streams)
     val integrationsPage = stringResource(Res.string.compose_settings_page_integrations)
@@ -120,7 +119,6 @@ internal fun settingsSearchEntries(
     val continueWatchingPage = stringResource(Res.string.compose_settings_page_continue_watching)
     val posterStylePage = stringResource(Res.string.compose_settings_page_poster_customization)
     val addonsPage = stringResource(Res.string.compose_settings_page_addons)
-    val pluginsPage = stringResource(Res.string.compose_settings_page_plugins)
     val collectionsPage = stringResource(Res.string.collections_header)
     val tmdbPage = stringResource(Res.string.compose_settings_page_tmdb_enrichment)
     val mdbListPage = stringResource(Res.string.compose_settings_page_mdblist_ratings)
@@ -232,22 +230,6 @@ internal fun settingsSearchEntries(
         description = stringResource(Res.string.compose_settings_root_advanced_description),
         category = advancedCategory,
         icon = Icons.Rounded.Tune,
-    )
-    addPage(
-        page = SettingsPage.ContentDiscovery,
-        key = "content-discovery",
-        title = contentDiscoveryPage,
-        description = stringResource(Res.string.compose_settings_root_content_discovery_description),
-        icon = Icons.Rounded.Extension,
-    )
-    addRow(
-        page = SettingsPage.ContentDiscovery,
-        key = "recent-searches",
-        title = stringResource(Res.string.settings_content_discovery_recent_searches),
-        description = stringResource(Res.string.settings_content_discovery_recent_searches_description),
-        pageLabel = contentDiscoveryPage,
-        section = stringResource(Res.string.settings_content_discovery_section_search),
-        icon = Icons.Rounded.Search,
     )
     addPage(
         page = SettingsPage.Playback,
