@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -41,7 +42,7 @@ object MusicCatalogRepository {
 
     suspend fun load(search: String = "") = withContext(Dispatchers.Default) {
         AddonRepository.initialize()
-        AddonRepository.awaitManifestsLoaded()
+        AddonRepository.uiState.first { state -> state.addons.none { it.enabled && it.isRefreshing } }
         val addons = AddonRepository.uiState.value.addons
             .filter { it.enabled && it.manifest != null }
         val catalogs = addons.flatMap { addon ->
