@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.music.MusicCatalogRepository
+import com.nuvio.app.features.downloads.DownloadEnqueueResult
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
     var search by remember { mutableStateOf("") }
     val catalogState by MusicCatalogRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    var downloadFeedback by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         MusicCatalogRepository.load()
@@ -114,9 +116,25 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
                                 Text(it, color = MusicMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
+                        Button(onClick = {
+                            scope.launch {
+                                downloadFeedback = when (MusicCatalogRepository.download(entry)) {
+                                    DownloadEnqueueResult.Started -> "Download started: ${entry.name}"
+                                    DownloadEnqueueResult.Replaced -> "Download restarted: ${entry.name}"
+                                    DownloadEnqueueResult.MissingUrl -> "This add-on did not provide a direct audio file."
+                                    DownloadEnqueueResult.UnsupportedFormat -> "This audio format cannot be downloaded."
+                                }
+                            }
+                        }) {
+                            Text("↓")
+                        }
                     }
                 }
             }
+        }
+        downloadFeedback?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = MusicMuted, fontSize = 11.sp)
         }
         catalogState.error?.let {
             Spacer(Modifier.height(10.dp))
