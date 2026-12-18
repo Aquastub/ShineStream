@@ -1,6 +1,7 @@
 package com.nuvio.app.features.music
 
 import com.nuvio.app.features.library.LibraryDisplaySettingsStorage
+import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,11 +29,12 @@ object MusicPlaylistRepository {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val mutablePlaylists = MutableStateFlow<List<MusicPlaylist>>(emptyList())
     val playlists: StateFlow<List<MusicPlaylist>> = mutablePlaylists.asStateFlow()
-    private var loaded = false
+    private var loadedProfileId: Int? = null
 
     fun load() {
-        if (loaded) return
-        loaded = true
+        val profileId = ProfileRepository.activeProfileId
+        if (loadedProfileId == profileId) return
+        loadedProfileId = profileId
         mutablePlaylists.value = runCatching {
             json.decodeFromString<List<MusicPlaylist>>(
                 LibraryDisplaySettingsStorage.loadMusicPlaylists().orEmpty(),
