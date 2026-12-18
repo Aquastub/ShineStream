@@ -125,72 +125,36 @@ internal fun AppTabHost(
     actions: AppTabActions,
     modifier: Modifier = Modifier,
 ) {
-    RootTabHost(
-        selectedTab = selectedTab,
-        modifier = modifier,
-        active = state.rootActionsEnabled,
-        profileId = state.profileId,
-    ) { tab ->
-        when (tab) {
-            AppScreenTab.Home -> {
-                key(state.homeContentGeneration) {
-                    HomeScreen(
-                        modifier = Modifier.fillMaxSize(),
-                        animateCollectionGifs = state.animateHomeCollectionGifs,
-                        scrollToTopRequests = requests.homeScrollToTopRequests,
-                        onCatalogClick = actions.onCatalogClick,
-                        onPosterClick = actions.onPosterClick,
-                        onPosterLongClick = actions.onPosterLongClick,
-                        onContinueWatchingClick = actions.onContinueWatchingClick,
-                        onContinueWatchingLongPress = actions.onContinueWatchingLongPress,
-                        continueWatchingDisintegrationRequest = state.continueWatchingDisintegrationRequest,
-                        onFolderClick = actions.onFolderClick,
-                        onFirstCatalogRendered = actions.onInitialHomeContentRendered,
-                    )
-                }
-            }
-
-            AppScreenTab.Search -> {
-                SearchScreen(
+    var showNowPlaying by remember { mutableStateOf(false) }
+    Box(modifier = modifier.fillMaxSize()) {
+        RootTabHost(
+            selectedTab = selectedTab,
+            modifier = Modifier.fillMaxSize(),
+            active = state.rootActionsEnabled,
+            profileId = state.profileId,
+        ) { tab ->
+            when (tab) {
+                AppScreenTab.Home -> MusicHomeScreen(
                     modifier = Modifier.fillMaxSize(),
-                    listState = state.searchListState,
-                    onPosterClick = actions.onPosterClick,
-                    onPosterLongClick = actions.onPosterLongClick,
-                    searchFocusRequestCount = state.searchFocusRequestCount,
-                    scrollToTopRequests = requests.searchScrollToTopRequests,
+                    onOpenNowPlaying = { showNowPlaying = true },
                 )
-            }
-
-            AppScreenTab.LiveTv -> {
-                LiveTvScreen(
+                AppScreenTab.Library -> MusicLibraryScreen(
                     modifier = Modifier.fillMaxSize(),
-                    onChannelClick = { channel -> actions.onLiveTvChannelClick?.invoke(channel) },
+                    onOpenNowPlaying = { showNowPlaying = true },
                 )
-            }
-
-            AppScreenTab.Library -> {
-                LibraryScreen(
+                AppScreenTab.Search -> MusicLibraryScreen(
                     modifier = Modifier.fillMaxSize(),
-                    scrollToTopRequests = requests.libraryScrollToTopRequests,
-                    onPosterClick = actions.onLibraryPosterClick,
-                    onPosterLongClick = actions.onLibraryPosterLongClick,
-                    onSectionViewAllClick = actions.onLibrarySectionViewAllClick,
-                    onCloudFilePlay = actions.onCloudFilePlay,
-                    onConnectCloudClick = actions.onConnectCloudClick,
-                    onCatalogClick = actions.onCatalogClick,
-                    onPreviewClick = actions.onPosterClick,
-                    onPreviewLongClick = actions.onPosterLongClick,
-                    onDownloadsClick = actions.onDownloadsClick,
-                    disintegrationRequest = state.libraryDisintegrationRequest,
+                    onOpenNowPlaying = { showNowPlaying = true },
                 )
-            }
-
-            AppScreenTab.Settings -> {
-                SettingsScreen(
+                AppScreenTab.LiveTv -> MusicHomeScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    onOpenNowPlaying = { showNowPlaying = true },
+                )
+                AppScreenTab.Settings -> SettingsScreen(
                     modifier = Modifier.fillMaxSize(),
                     rootActionRequests = requests.settingsRootActionRequests,
                     requestedPageName = state.requestedSettingsPageName,
-                    onRequestedPageConsumed = actions.onRequestedSettingsPageConsumed,
+                    onRequestedPageConsumed = actions.onRequestedPageConsumed,
                     rootActionsEnabled = state.rootActionsEnabled,
                     isSelectedTab = selectedTab == AppScreenTab.Settings,
                     onNavigatePage = actions.onSettingsPageClick,
@@ -209,6 +173,18 @@ internal fun AppTabHost(
                     onWatchPartyClick = actions.onWatchPartySettingsClick,
                 )
             }
+        }
+
+        if (showNowPlaying) {
+            MusicNowPlayingScreen(
+                onBack = { showNowPlaying = false },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (selectedTab != AppScreenTab.Settings) {
+            MusicMiniPlayer(
+                onClick = { showNowPlaying = true },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp, vertical = 8.dp),
+            )
         }
     }
 }
