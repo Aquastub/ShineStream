@@ -130,7 +130,7 @@ object MusicCatalogRepository {
         }.getOrNull() ?: return@withContext DownloadEnqueueResult.MissingUrl
 
         DownloadsRepository.enqueueMusic(
-            trackId = entry.id,
+            trackId = "${entry.addonId}:${entry.id}",
             title = entry.name,
             artist = stream.second ?: entry.addonName,
             addonName = entry.addonName,
