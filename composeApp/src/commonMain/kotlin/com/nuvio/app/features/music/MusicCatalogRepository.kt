@@ -3,6 +3,8 @@ package com.nuvio.app.features.music
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.fetchAddonResponseText
 import com.nuvio.app.features.addons.isLocalAddonUrl
+import com.nuvio.app.features.downloads.DownloadEnqueueResult
+import com.nuvio.app.features.downloads.DownloadsRepository
 import io.ktor.http.encodeURLParameter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,6 +24,7 @@ data class MusicCatalogEntry(
     val background: String? = null,
     val addonName: String,
     val addonId: String,
+    val addonManifestUrl: String,
     val catalogName: String,
 )
 
@@ -97,6 +100,7 @@ object MusicCatalogRepository {
                         background = value("background"),
                         addonName = addon.manifest?.name ?: addon.displayTitle,
                         addonId = addon.manifest?.id ?: addon.manifestUrl,
+                        addonManifestUrl = addon.manifestUrl,
                         catalogName = catalog.name,
                     )
                 }
@@ -112,4 +116,32 @@ object MusicCatalogRepository {
             hasCatalogs = catalogs.isNotEmpty(),
         )
     }
+    suspend fun download(entry: MusicCatalogEntry): DownloadEnqueueResult = withContext(Dispatchers.Default) {
+        val addon = AddonRepository.uiState.value.addons
+            .firstOrNull { it.manifestUrl == entry.addonManifestUrl && it.enabled }
+            ?: return@withContext DownloadEnqueueResult.MissingUrl
+        val base = addon.manifestUrl.substringBeforeLast('/') + "/"
+        val requestUrl = base + "stream/music/${entry.id.encodeURLParameter()}.json"
+        val payload = runCatching { fetchAddonResponseText(requestUrl) }.getOrNull()
+            ?: return@withContext DownloadEnqueueResult.MissingUrl
+        val stream = runCatching {
+            json.parseToJsonElement(payload).jsonObject["streams"]?.jsonArray
+                ?.firstNotNullOfOrNull { element ->
+                    val item = element.jsonObject
+                    val url = item["url"]?.jsonPrimitive?.content
+                        ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                    url?.let { it to item["title"]?.jsonPrimitive?.content }
+                }
+        }.getOrNull() ?: return@withContext DownloadEnqueueResult.MissingUrl
+
+        DownloadsRepository.enqueueMusic(
+            trackId = entry.id,
+            title = entry.name,
+            artist = entry.addonName,
+            addonName = entry.addonName,
+            sourceUrl = stream.first,
+            poster = entry.poster,
+        )
+    }
+
 }
