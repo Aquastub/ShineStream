@@ -154,7 +154,7 @@ internal fun AppTabHost(
                     modifier = Modifier.fillMaxSize(),
                     rootActionRequests = requests.settingsRootActionRequests,
                     requestedPageName = state.requestedSettingsPageName,
-                    onRequestedPageConsumed = actions.onRequestedPageConsumed,
+                    onRequestedPageConsumed = actions.onRequestedSettingsPageConsumed,
                     rootActionsEnabled = state.rootActionsEnabled,
                     isSelectedTab = selectedTab == AppScreenTab.Settings,
                     onNavigatePage = actions.onSettingsPageClick,
