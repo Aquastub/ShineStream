@@ -87,7 +87,7 @@ internal fun MainTabsDestination(
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         val pillNavEnabled by PillNavRepository.enabled.collectAsStateWithLifecycle() // Pill nav hook
-        val usePillNav = pillNavEnabled && !useNativeBottomTabs
+        val usePillNav = false
         val pillNavState = rememberPillNavState()
         val floatingNavigationItems = listOf(
             FloatingNavigationItem(
