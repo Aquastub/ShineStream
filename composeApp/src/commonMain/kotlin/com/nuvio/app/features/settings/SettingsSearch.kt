@@ -471,22 +471,6 @@ internal fun settingsSearchEntries(
         icon = Icons.Rounded.Extension,
     )
     addPage(
-        page = SettingsPage.MediaServers,
-        key = "media-servers",
-        title = stringResource(Res.string.compose_settings_page_media_servers),
-        description = stringResource(Res.string.settings_content_discovery_media_servers_description),
-        icon = Icons.Rounded.Dns,
-    )
-    if (pluginsEnabled) {
-        addPage(
-            page = SettingsPage.Plugins,
-            key = "plugins",
-            title = pluginsPage,
-            description = stringResource(Res.string.settings_content_discovery_plugins_description),
-            icon = Icons.Rounded.Hub,
-        )
-    }
-    addPage(
         page = SettingsPage.Homescreen,
         key = "home-layout",
         title = homeLayoutPage,
@@ -692,7 +676,6 @@ internal fun settingsSearchEntries(
             add(PlaybackSearchRow("stream-timeout", stringResource(Res.string.settings_playback_stream_timeout), stringResource(Res.string.settings_playback_stream_timeout_description)))
             add(PlaybackSearchRow("source-scope", stringResource(Res.string.settings_playback_source_scope)))
             add(PlaybackSearchRow("allowed-addons", stringResource(Res.string.settings_playback_allowed_addons)))
-            if (pluginsEnabled) add(PlaybackSearchRow("allowed-plugins", stringResource(Res.string.settings_playback_allowed_plugins)))
         },
     )
     if (!isIos) {
