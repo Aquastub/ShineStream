@@ -1,11 +1,12 @@
 {
   "id": "org.shinestream.khinsider",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "KHInsider",
-  "description": "Browse video game music albums indexed by KHInsider. Opens album pages on the original website.",
+  "description": "Search game soundtrack albums, view metadata, and open the original album page.",
   "resources": [
     "catalog",
-    "meta"
+    "meta",
+    "stream"
   ],
   "types": [
     "music"
