@@ -14,11 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -49,10 +48,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val MusicBackground = Color(0xFF101311)
-private val MusicSurface = Color(0xFF1A211D)
-private val MusicMuted = Color(0xFF9AA69D)
-private val MusicAccent = Color(0xFFB8E986)
+// ShineStream's adaptation of the BloomeeTunes Shinestream UI:
+// warm gold accents, a deep plum-black canvas, compact rows and an artwork-led player.
+private val MusicBackground = Color(0xFF0D080E)
+private val MusicSurface = Color(0xFF19111B)
+private val MusicSurfaceRaised = Color(0xFF241927)
+private val MusicMuted = Color(0xFFB8AEBB)
+private val MusicAccent = Color(0xFFFFD43B)
+private val MusicText = Color(0xFFF8F3F8)
+private val MusicBorder = Color(0x24FFFFFF)
 
 @Composable
 internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
@@ -66,100 +70,139 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
         MusicCatalogRepository.load()
     }
 
-    Column(
-        modifier = modifier.fillMaxSize().background(MusicBackground).padding(horizontal = 22.dp, vertical = 24.dp),
+    LazyColumn(
+        modifier = modifier.fillMaxSize().background(MusicBackground),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 20.dp, end = 20.dp, top = 24.dp, bottom = 28.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Text("HOME", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(18.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                label = { Text("Search music catalogs") },
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = { scope.launch { MusicCatalogRepository.load(search.trim()) } }) {
-                Text("Search")
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("GOOD MUSIC, NO DISTRACTIONS", color = MusicMuted, fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                    Spacer(Modifier.height(5.dp))
+                    Text("Discover", color = MusicText, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(
+                    Modifier.size(42.dp).clip(CircleShape).background(MusicSurfaceRaised),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("♫", color = MusicAccent, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
-        Spacer(Modifier.height(22.dp))
-        Text("ADD-ON CATALOGS", color = MusicMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Spacer(Modifier.height(12.dp))
+        item {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF493047), Color(0xFF211521))))
+                    .padding(18.dp)
+            ) {
+                Text("YOUR SOUND. YOUR WAY.", color = MusicAccent, fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("Find something
+worth replaying.", color = MusicText,
+                    fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(7.dp))
+                Text("Explore music from your installed add-ons.", color = MusicMuted, fontSize = 12.sp)
+                Spacer(Modifier.height(15.dp))
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    placeholder = { Text("Search albums and soundtracks", color = MusicMuted) },
+                    trailingIcon = {
+                        Text("⌕", color = MusicAccent, fontSize = 23.sp,
+                            modifier = Modifier.clickable { scope.launch { MusicCatalogRepository.load(search.trim()) } }
+                                .padding(horizontal = 12.dp))
+                    },
+                )
+            }
+        }
+        item {
+            MusicSectionHeading("Recently discovered", "FROM YOUR ADD-ONS")
+        }
         when {
-            catalogState.loading -> Text("Loading catalogs…", color = MusicMuted, fontSize = 13.sp)
-            !catalogState.hasCatalogs -> Text(
-                "No music catalogs yet. Install a music add-on in Settings → Add-ons.",
-                color = MusicMuted,
-                fontSize = 13.sp,
-            )
-            catalogState.entries.isEmpty() -> Text(
-                if (search.isBlank()) "Search to load catalogs that require a query." else "No results found.",
-                color = MusicMuted,
-                fontSize = 13.sp,
-            )
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(catalogState.entries, key = { "${it.addonId}|${it.id}" }) { entry ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MusicSurface)
-                            .clickable(onClick = onOpenNowPlaying)
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AlbumArtwork(Modifier.size(54.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(entry.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(3.dp))
-                            Text(entry.addonName + " · " + entry.catalogName, color = MusicMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            entry.description?.let {
+            catalogState.loading -> item {
+                Text("Finding music…", color = MusicMuted, fontSize = 13.sp)
+            }
+            !catalogState.hasCatalogs -> item {
+                MusicEmptyState(
+                    title = "No music sources yet",
+                    detail = "Install a music add-on from Settings → Music Add-ons to start exploring."
+                )
+            }
+            catalogState.entries.isEmpty() -> item {
+                MusicEmptyState(
+                    title = if (search.isBlank()) "Ready when you are" else "No matches found",
+                    detail = if (search.isBlank()) "Search above to browse catalogs that need a search term."
+                    else "Try another title or soundtrack."
+                )
+            }
+            else -> {
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                        items(catalogState.entries.take(12), key = { "${it.addonId}|${it.id}" }) { entry ->
+                            Column(
+                                Modifier.width(142.dp).clickable(onClick = onOpenNowPlaying)
+                            ) {
+                                MusicArtwork(Modifier.fillMaxWidth().height(142.dp), large = true)
+                                Spacer(Modifier.height(8.dp))
+                                Text(entry.name, color = MusicText, fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold, maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis)
                                 Spacer(Modifier.height(3.dp))
-                                Text(it, color = MusicMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Button(onClick = {
-                                scope.launch {
-                                    downloadFeedback = when (MusicCatalogRepository.download(entry)) {
-                                        DownloadEnqueueResult.Started -> "Download started: ${entry.name}"
-                                        DownloadEnqueueResult.Replaced -> "Download restarted: ${entry.name}"
-                                        DownloadEnqueueResult.MissingUrl -> "This add-on did not provide a direct audio file."
-                                        DownloadEnqueueResult.UnsupportedFormat -> "This audio format cannot be downloaded."
-                                    }
-                                }
-                            }) {
-                                Text("↓")
-                            }
-                            Button(onClick = {
-                                MusicPlaylistRepository.load()
-                                val playlist = MusicPlaylistRepository.playlists.value.firstOrNull()
-                                    ?: MusicPlaylistRepository.create("Favorites")
-                                playlist?.let {
-                                    MusicPlaylistRepository.addTrack(
-                                        it.id,
-                                        MusicPlaylistTrack("${entry.addonId}:${entry.id}", entry.name, entry.addonName, entry.poster),
-                                    )
-                                    downloadFeedback = "Added to ${it.name}"
-                                }
-                            }) {
-                                Text("+")
+                                Text(entry.addonName, color = MusicMuted, fontSize = 10.sp,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
                 }
+                item { MusicSectionHeading("All results", "${catalogState.entries.size} ITEMS") }
+                items(catalogState.entries, key = { "${it.addonId}|${it.id}" }) { entry ->
+                    MusicCatalogRow(
+                        title = entry.name,
+                        subtitle = entry.addonName + " · " + entry.catalogName,
+                        description = entry.description,
+                        onClick = onOpenNowPlaying,
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("↓", color = MusicAccent, fontSize = 20.sp,
+                                    modifier = Modifier.clickable {
+                                        scope.launch {
+                                            downloadFeedback = when (MusicCatalogRepository.download(entry)) {
+                                                DownloadEnqueueResult.Started -> "Download started: ${entry.name}"
+                                                DownloadEnqueueResult.Replaced -> "Download restarted: ${entry.name}"
+                                                DownloadEnqueueResult.MissingUrl -> "This add-on did not provide a direct audio file."
+                                                DownloadEnqueueResult.UnsupportedFormat -> "This audio format cannot be downloaded."
+                                            }
+                                        }
+                                    }.padding(10.dp))
+                                Text("+", color = MusicAccent, fontSize = 22.sp,
+                                    modifier = Modifier.clickable {
+                                        MusicPlaylistRepository.load()
+                                        val playlist = MusicPlaylistRepository.playlists.value.firstOrNull()
+                                            ?: MusicPlaylistRepository.create("Favorites")
+                                        playlist?.let {
+                                            MusicPlaylistRepository.addTrack(
+                                                it.id,
+                                                MusicPlaylistTrack("${entry.addonId}:${entry.id}", entry.name, entry.addonName, entry.poster),
+                                            )
+                                            downloadFeedback = "Added to ${it.name}"
+                                        }
+                                    }.padding(8.dp))
+                            }
+                        },
+                    )
+                }
             }
         }
-        downloadFeedback?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, color = MusicMuted, fontSize = 11.sp)
-        }
-        catalogState.error?.let {
-            Spacer(Modifier.height(10.dp))
-            Text(it, color = Color(0xFFE6A09A), fontSize = 11.sp)
-        }
+        downloadFeedback?.let { message -> item { Text(message, color = MusicAccent, fontSize = 11.sp) } }
+        catalogState.error?.let { message -> item { Text(message, color = Color(0xFFE6A09A), fontSize = 11.sp) } }
     }
 }
 
@@ -171,10 +214,8 @@ internal fun MusicLibraryScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier
     val playlists by MusicPlaylistRepository.playlists.collectAsStateWithLifecycle()
     val downloads by DownloadsRepository.uiState.collectAsStateWithLifecycle()
     val sampleAlbums = listOf(
-        "Knuckles' Chaotix" to "Sega · Original Soundtrack",
-        "Stardust Speedway" to "Sonic CD · Soundtrack",
-        "Quartz Quadrant" to "Sonic CD · Soundtrack",
-        "Palmtree Panic" to "Sonic CD · Soundtrack",
+        "Your saved albums" to "Albums added from music sources",
+        "Soundtrack collection" to "Music you want to revisit",
     )
 
     LaunchedEffect(Unit) {
@@ -182,143 +223,126 @@ internal fun MusicLibraryScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier
         DownloadsRepository.ensureLoaded()
     }
 
-    Column(modifier.fillMaxSize().background(MusicBackground).padding(horizontal = 22.dp, vertical = 26.dp)) {
-        Text("LIBRARY", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(22.dp))
+    Column(modifier.fillMaxSize().background(MusicBackground).padding(horizontal = 20.dp, vertical = 24.dp)) {
+        Text("YOUR COLLECTION", color = MusicMuted, fontSize = 10.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Spacer(Modifier.height(5.dp))
+        Text("Library", color = MusicText, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             filters.forEachIndexed { index, label ->
-                val selected = selectedFilter == index
-                Surface(
-                    color = if (selected) MusicAccent else MusicSurface,
-                    shape = RoundedCornerShape(30.dp),
-                    modifier = Modifier.clip(RoundedCornerShape(30.dp)).clickable { selectedFilter = index },
-                ) {
-                    Text(label, color = if (selected) MusicBackground else MusicMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
-                }
+                MusicFilterPill(label, selectedFilter == index) { selectedFilter = index }
             }
         }
-        Spacer(Modifier.height(24.dp))
-        Text(
-            if (selectedFilter == 0) "YOUR PLAYLISTS" else if (selectedFilter == 1) "YOUR ALBUMS" else "OFFLINE MUSIC",
-            color = MusicMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp,
-        )
-        Spacer(Modifier.height(12.dp))
-        if (selectedFilter == 0) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = newPlaylistName,
-                    onValueChange = { newPlaylistName = it },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    label = { Text("Playlist name") },
-                )
-                Spacer(Modifier.width(8.dp))
-                Button(onClick = {
-                    if (MusicPlaylistRepository.create(newPlaylistName) != null) newPlaylistName = ""
-                }) { Text("Create") }
-            }
-            Spacer(Modifier.height(12.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
-                items(playlists, key = { it.id }) { playlist ->
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                            .background(MusicSurface).padding(12.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(playlist.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${playlist.tracks.size} tracks", color = MusicMuted, fontSize = 11.sp)
-                            }
-                            Text("×", color = MusicMuted, fontSize = 20.sp, modifier = Modifier.clickable {
-                                MusicPlaylistRepository.remove(playlist.id)
-                            }.padding(horizontal = 8.dp))
+        Spacer(Modifier.height(20.dp))
+        when (selectedFilter) {
+            0 -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newPlaylistName,
+                        onValueChange = { newPlaylistName = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        placeholder = { Text("New playlist name") },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        color = MusicAccent, shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.clickable {
+                            if (MusicPlaylistRepository.create(newPlaylistName) != null) newPlaylistName = ""
                         }
-                        playlist.tracks.forEach { track ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable(onClick = onOpenNowPlaying).padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                AlbumArtwork(Modifier.size(38.dp))
-                                Spacer(Modifier.width(10.dp))
+                    ) {
+                        Text("Create", color = MusicBackground, fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp))
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(playlists, key = { it.id }) { playlist ->
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                .background(MusicSurface).padding(14.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                MusicArtwork(Modifier.size(52.dp))
+                                Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(track.title, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(track.artist, color = MusicMuted, fontSize = 10.sp, maxLines = 1)
+                                    Text(playlist.name, color = MusicText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${playlist.tracks.size} tracks", color = MusicMuted, fontSize = 11.sp)
                                 }
-                                Text("−", color = MusicMuted, modifier = Modifier.clickable {
-                                    MusicPlaylistRepository.removeTrack(playlist.id, track.id)
-                                }.padding(8.dp))
+                                Text("×", color = MusicMuted, fontSize = 20.sp,
+                                    modifier = Modifier.clickable { MusicPlaylistRepository.remove(playlist.id) }.padding(6.dp))
+                            }
+                            playlist.tracks.forEach { track ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable(onClick = onOpenNowPlaying).padding(vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    MusicArtwork(Modifier.size(42.dp))
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(track.title, color = MusicText, fontSize = 13.sp,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(track.artist, color = MusicMuted, fontSize = 10.sp, maxLines = 1)
+                                    }
+                                    Text("−", color = MusicMuted, fontSize = 18.sp,
+                                        modifier = Modifier.clickable { MusicPlaylistRepository.removeTrack(playlist.id, track.id) }.padding(7.dp))
+                                }
                             }
                         }
                     }
-                }
-                if (playlists.isEmpty()) item {
-                    Text("Create a playlist, then use + on a catalog item to add it.", color = MusicMuted, fontSize = 13.sp)
+                    if (playlists.isEmpty()) item {
+                        MusicEmptyState("Your library starts here", "Create a playlist, then use + on a catalog item to add music.")
+                    }
                 }
             }
-        } else if (selectedFilter == 1) {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+            1 -> LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(sampleAlbums) { (title, subtitle) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenNowPlaying).padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AlbumArtwork(Modifier.size(48.dp))
-                        Spacer(Modifier.width(13.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.height(4.dp))
-                            Text(subtitle, color = MusicMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+                    MusicCatalogRow(title, subtitle, onClick = onOpenNowPlaying)
                 }
             }
-        } else {
-            val musicDownloads = downloads.items.filter { it.contentType == "music" }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                items(musicDownloads, key = { it.id }) { item ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AlbumArtwork(Modifier.size(48.dp))
-                        Spacer(Modifier.width(13.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(item.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(item.streamSubtitle ?: item.providerName, color = MusicMuted, fontSize = 11.sp, maxLines = 1)
-                        }
-                        Text(item.status.name, color = MusicAccent, fontSize = 10.sp)
+            else -> {
+                val musicDownloads = downloads.items.filter { it.contentType == "music" }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(musicDownloads, key = { it.id }) { item ->
+                        MusicCatalogRow(
+                            title = item.title,
+                            subtitle = item.streamSubtitle ?: item.providerName,
+                            description = item.status.name,
+                            onClick = onOpenNowPlaying,
+                        )
                     }
-                }
-                if (musicDownloads.isEmpty()) item {
-                    Text("Downloaded music will appear here.", color = MusicMuted, fontSize = 13.sp)
+                    if (musicDownloads.isEmpty()) item {
+                        MusicEmptyState("Nothing downloaded yet", "Music saved for offline listening will appear here.")
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(100.dp))
     }
 }
 
 @Composable
 internal fun MusicMiniPlayer(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxWidth().background(MusicSurface)
-            .clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(17.dp)).background(MusicSurfaceRaised)
+            .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 9.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            AlbumArtwork(Modifier.size(42.dp))
+            MusicArtwork(Modifier.size(43.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Knuckles' Chaotix", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text("Sega · Sega 32X", color = MusicMuted, fontSize = 10.sp, maxLines = 1)
+                Text("Now playing", color = MusicText, fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("Open the player", color = MusicMuted, fontSize = 10.sp, maxLines = 1)
             }
-            Text("↻", color = MusicMuted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 5.dp))
-            Text("◀", color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 5.dp))
-            Text("Ⅱ", color = MusicAccent, fontSize = 19.sp, modifier = Modifier.padding(horizontal = 5.dp))
-            Text("▶", color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 5.dp))
-            Text("♪", color = MusicMuted, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 5.dp))
+            Text("↶", color = MusicMuted, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 5.dp))
+            Text("Ⅱ", color = MusicAccent, fontSize = 20.sp, modifier = Modifier.padding(horizontal = 7.dp))
+            Text("↷", color = MusicMuted, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 5.dp))
         }
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(Color(0xFF47534A))) {
+        Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(Color(0xFF554957))) {
             Box(Modifier.fillMaxWidth(0.36f).height(2.dp).background(MusicAccent))
         }
     }
@@ -330,26 +354,34 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
     var volume by remember { mutableFloatStateOf(0.72f) }
     var playing by remember { mutableIntStateOf(1) }
     var loop by remember { mutableIntStateOf(0) }
+
     Column(
         modifier = modifier.fillMaxSize().background(MusicBackground)
             .padding(horizontal = 24.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("⌄", color = Color.White, fontSize = 30.sp, modifier = Modifier.clickable(onClick = onBack))
+            Text("⌄", color = MusicText, fontSize = 30.sp,
+                modifier = Modifier.clickable(onClick = onBack).padding(end = 12.dp))
             Spacer(Modifier.weight(1f))
-            Text("NOW PLAYING", color = MusicMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("NOW PLAYING", color = MusicAccent, fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                Text("YOUR MUSIC", color = MusicMuted, fontSize = 9.sp, letterSpacing = 1.3.sp)
+            }
             Spacer(Modifier.weight(1f))
-            Text("•••", color = Color.White, fontSize = 20.sp)
+            Text("•••", color = MusicText, fontSize = 20.sp, modifier = Modifier.padding(start = 12.dp))
         }
         Spacer(Modifier.weight(1f))
-        AlbumArtwork(Modifier.fillMaxWidth().padding(horizontal = 16.dp).weight(4f))
+        MusicArtwork(Modifier.fillMaxWidth().padding(horizontal = 10.dp).weight(4f), large = true)
         Spacer(Modifier.height(28.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Knuckles' Chaotix", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(6.dp))
-                Text("Sega · Knuckles' Chaotix Original Soundtrack", color = MusicMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("ShineStream", color = MusicText, fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(5.dp))
+                Text("Choose a track from your music catalog", color = MusicMuted,
+                    fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text("♡", color = MusicAccent, fontSize = 28.sp)
         }
@@ -357,34 +389,123 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
         Slider(value = progress, onValueChange = { progress = it })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("00:00", color = MusicMuted, fontSize = 10.sp)
-            Text("03:42", color = MusicMuted, fontSize = 10.sp)
+            Text("—:—", color = MusicMuted, fontSize = 10.sp)
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            Text("↻", color = if (loop == 1) MusicAccent else MusicMuted, fontSize = 22.sp, modifier = Modifier.clickable { loop = 1 - loop })
-            Text("◀|", color = Color.White, fontSize = 25.sp)
-            Text(if (playing == 1) "Ⅱ" else "▶", color = MusicAccent, fontSize = 38.sp, modifier = Modifier.clickable { playing = 1 - playing })
-            Text("|▶", color = Color.White, fontSize = 25.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("↻", color = if (loop == 1) MusicAccent else MusicMuted, fontSize = 22.sp,
+                modifier = Modifier.clickable { loop = 1 - loop })
+            Text("|◀", color = MusicText, fontSize = 24.sp)
+            Box(
+                Modifier.size(66.dp).clip(CircleShape).background(MusicAccent)
+                    .clickable { playing = 1 - playing },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (playing == 1) "Ⅱ" else "▶", color = MusicBackground, fontSize = 27.sp,
+                    fontWeight = FontWeight.Bold)
+            }
+            Text("▶|", color = MusicText, fontSize = 24.sp)
             Text("⇄", color = MusicMuted, fontSize = 22.sp)
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("♪", color = MusicMuted, fontSize = 17.sp)
+            Text("♪", color = MusicMuted, fontSize = 16.sp)
             Slider(value = volume, onValueChange = { volume = it }, modifier = Modifier.weight(1f))
-            Text("100%", color = MusicMuted, fontSize = 10.sp)
+            Text("VOL", color = MusicMuted, fontSize = 9.sp)
         }
         Spacer(Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun AlbumArtwork(modifier: Modifier = Modifier) {
+private fun MusicSectionHeading(title: String, eyebrow: String) {
+    Column {
+        Text(eyebrow, color = MusicMuted, fontSize = 9.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Spacer(Modifier.height(3.dp))
+        Text(title, color = MusicText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun MusicFilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        color = if (selected) MusicAccent else MusicSurface,
+        shape = RoundedCornerShape(30.dp),
+        modifier = Modifier.clip(RoundedCornerShape(30.dp)).clickable(onClick = onClick),
+    ) {
+        Text(label, color = if (selected) MusicBackground else MusicMuted, fontSize = 9.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp))
+    }
+}
+
+@Composable
+private fun MusicCatalogRow(
+    title: String,
+    subtitle: String,
+    description: String? = null,
+    onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+            .background(MusicSurface).clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MusicArtwork(Modifier.size(51.dp))
+        Spacer(Modifier.width(11.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = MusicText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(3.dp))
+            Text(subtitle, color = MusicMuted, fontSize = 10.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            description?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(3.dp))
+                Text(it, color = MusicMuted, fontSize = 10.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+            }
+        }
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun MusicEmptyState(title: String, detail: String) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+            .background(MusicSurface).padding(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("♫", color = MusicAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(title, color = MusicText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(4.dp))
+        Text(detail, color = MusicMuted, fontSize = 11.sp, lineHeight = 16.sp)
+    }
+}
+
+@Composable
+private fun MusicArtwork(modifier: Modifier = Modifier, large: Boolean = false) {
     Box(
-        modifier = modifier.clip(RoundedCornerShape(18.dp)).background(
-            Brush.linearGradient(listOf(Color(0xFFB6D77E), Color(0xFF375C43), Color(0xFF1C2921))),
+        modifier = modifier.clip(RoundedCornerShape(if (large) 24.dp else 12.dp)).background(
+            Brush.linearGradient(
+                listOf(Color(0xFF8A4C6D), Color(0xFF4B2C4D), Color(0xFF211A2B))
+            )
         ),
         contentAlignment = Alignment.Center,
     ) {
-        Text("♫", color = Color(0xFF102017), fontSize = 76.sp, fontWeight = FontWeight.Bold)
+        Box(
+            Modifier.fillMaxSize().padding(if (large) 22.dp else 7.dp)
+                .clip(RoundedCornerShape(if (large) 20.dp else 9.dp))
+                .background(Color(0x16FFFFFF)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("♫", color = MusicAccent, fontSize = if (large) 100.sp else 28.sp,
+                fontWeight = FontWeight.Bold)
+        }
     }
 }
