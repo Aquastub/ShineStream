@@ -351,70 +351,183 @@ internal fun MusicMiniPlayer(onClick: () -> Unit, modifier: Modifier = Modifier)
 @Composable
 internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var progress by remember { mutableFloatStateOf(0.36f) }
-    var volume by remember { mutableFloatStateOf(0.72f) }
     var playing by remember { mutableIntStateOf(1) }
-    var loop by remember { mutableIntStateOf(0) }
+    var repeatMode by remember { mutableIntStateOf(0) }
+    var shuffle by remember { mutableIntStateOf(0) }
+    var liked by remember { mutableIntStateOf(0) }
 
     Column(
-        modifier = modifier.fillMaxSize().background(MusicBackground)
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+        modifier = modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(Color(0xFF281827), MusicBackground, MusicBackground)
+            )
+        ).padding(horizontal = 22.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("⌄", color = MusicText, fontSize = 30.sp,
-                modifier = Modifier.clickable(onClick = onBack).padding(end = 12.dp))
+        // Header mirrors the fork's "Enjoying from" player bar.
+        Row(
+            Modifier.fillMaxWidth().height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "⌄",
+                color = MusicText,
+                fontSize = 30.sp,
+                modifier = Modifier.clickable(onClick = onBack).padding(end = 10.dp),
+            )
             Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("NOW PLAYING", color = MusicAccent, fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                Text("YOUR MUSIC", color = MusicMuted, fontSize = 9.sp, letterSpacing = 1.3.sp)
+                Text(
+                    "ENJOYING FROM",
+                    color = MusicMuted,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.4.sp,
+                )
+                Text(
+                    "ShineStream",
+                    color = MusicAccent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
             Spacer(Modifier.weight(1f))
-            Text("•••", color = MusicText, fontSize = 20.sp, modifier = Modifier.padding(start = 12.dp))
+            Text("☷", color = MusicText, fontSize = 21.sp,
+                modifier = Modifier.padding(horizontal = 7.dp))
+            Text("•••", color = MusicText, fontSize = 19.sp,
+                modifier = Modifier.padding(start = 5.dp))
         }
-        Spacer(Modifier.weight(1f))
-        MusicArtwork(Modifier.fillMaxWidth().padding(horizontal = 10.dp).weight(4f), large = true)
-        Spacer(Modifier.height(28.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("ShineStream", color = MusicText, fontSize = 23.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(5.dp))
-                Text("Choose a track from your music catalog", color = MusicMuted,
-                    fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text("♡", color = MusicAccent, fontSize = 28.sp)
-        }
-        Spacer(Modifier.height(18.dp))
-        Slider(value = progress, onValueChange = { progress = it })
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("00:00", color = MusicMuted, fontSize = 10.sp)
-            Text("—:—", color = MusicMuted, fontSize = 10.sp)
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("↻", color = if (loop == 1) MusicAccent else MusicMuted, fontSize = 22.sp,
-                modifier = Modifier.clickable { loop = 1 - loop })
-            Text("|◀", color = MusicText, fontSize = 24.sp)
+
+        Spacer(Modifier.weight(0.55f))
+
+        // Large square cover, with a soft ambient color field behind it.
+        Box(
+            Modifier.fillMaxWidth().weight(4.1f),
+            contentAlignment = Alignment.Center,
+        ) {
             Box(
-                Modifier.size(66.dp).clip(CircleShape).background(MusicAccent)
+                Modifier.fillMaxWidth(0.88f).fillMaxSize(0.96f)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(
+                        Brush.radialGradient(
+                            listOf(Color(0x664F314E), Color(0x00301C31))
+                        )
+                    )
+            )
+            MusicArtwork(
+                Modifier.fillMaxWidth(0.82f).aspectRatio(1f),
+                large = true,
+            )
+        }
+
+        Spacer(Modifier.height(18.dp))
+
+        // Track information and quick actions follow the fork's compact row.
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "ShineStream",
+                    color = MusicText,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Choose a track from your music catalog",
+                    color = MusicMuted,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                "↓",
+                color = MusicMuted,
+                fontSize = 21.sp,
+                modifier = Modifier.padding(horizontal = 7.dp),
+            )
+            Text(
+                if (liked == 1) "♥" else "♡",
+                color = MusicAccent,
+                fontSize = 27.sp,
+                modifier = Modifier.clickable { liked = 1 - liked }.padding(start = 7.dp),
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Seek bar and time labels.
+        Slider(
+            value = progress,
+            onValueChange = { progress = it },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("00:00", color = MusicMuted, fontSize = 11.sp)
+            Text("—:—", color = MusicMuted, fontSize = 11.sp)
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // Main five-control layout inspired by BloomeeTunes' player.
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("◷", color = MusicMuted, fontSize = 23.sp)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    when (repeatMode) { 1 -> "↻¹"; 2 -> "↻"; else -> "↻" },
+                    color = if (repeatMode == 0) MusicMuted else MusicAccent,
+                    fontSize = 21.sp,
+                    modifier = Modifier.clickable { repeatMode = (repeatMode + 1) % 3 },
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("|◀", color = MusicText, fontSize = 27.sp)
+                Spacer(Modifier.height(12.dp))
+                Text("≡", color = MusicMuted, fontSize = 21.sp)
+            }
+            Box(
+                Modifier.size(68.dp).clip(CircleShape).background(MusicAccent)
                     .clickable { playing = 1 - playing },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (playing == 1) "Ⅱ" else "▶", color = MusicBackground, fontSize = 27.sp,
-                    fontWeight = FontWeight.Bold)
+                Text(
+                    if (playing == 1) "Ⅱ" else "▶",
+                    color = MusicBackground,
+                    fontSize = 29.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
-            Text("▶|", color = MusicText, fontSize = 24.sp)
-            Text("⇄", color = MusicMuted, fontSize = 22.sp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("▶|", color = MusicText, fontSize = 27.sp)
+                Spacer(Modifier.height(12.dp))
+                Text("⚙", color = MusicMuted, fontSize = 20.sp)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "⇄",
+                    color = if (shuffle == 1) MusicAccent else MusicMuted,
+                    fontSize = 23.sp,
+                    modifier = Modifier.clickable { shuffle = 1 - shuffle },
+                )
+                Spacer(Modifier.height(12.dp))
+                Text("↗", color = MusicMuted, fontSize = 20.sp)
+            }
         }
-        Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("♪", color = MusicMuted, fontSize = 16.sp)
-            Slider(value = volume, onValueChange = { volume = it }, modifier = Modifier.weight(1f))
-            Text("VOL", color = MusicMuted, fontSize = 9.sp)
-        }
-        Spacer(Modifier.weight(1f))
+
+        Spacer(Modifier.weight(0.7f))
     }
 }
 
