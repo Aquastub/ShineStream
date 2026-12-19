@@ -4,16 +4,17 @@ ShineStream add-on for searching KHInsider's video-game soundtrack album catalog
 
 ## Features
 
-- Search KHInsider's public album catalogue.
-- Resolve album metadata.
-- Expose a stream action that opens the original album page in a browser.
-- Validate album IDs and restrict resolved pages to downloads.khinsider.com.
+- Search KHInsider's album catalogue.
+- Show album titles and available artwork in catalog results.
+- Resolve album metadata, including the page title, artwork, and description.
+- Open the original album page through the add-on's stream action.
+- Validate album IDs and restrict album and artwork URLs to `downloads.khinsider.com`.
 
 ## Stream behavior
 
-The stream handler intentionally returns an `externalUrl` browser hand-off, not a direct audio file. It does not scrape, proxy, or bulk-download copyrighted audio. This lets users visit the source page and review its available content and usage terms.
+The stream handler returns an `externalUrl` to the album page. KHInsider's own page is the playback destination; this add-on does not extract direct file URLs, proxy audio, or bypass source-site access controls.
 
-The current ShineStream music playback UI is not yet wired to consume add-on stream responses, so this endpoint is available to the add-on protocol but does not make the in-app player play KHInsider audio.
+The current ShineStream in-app player is not yet wired to consume add-on stream responses, so this action opens the source page rather than playing KHInsider audio inside the native player.
 
 ## Package
 
