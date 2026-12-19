@@ -1,36 +1,26 @@
-# KHInsider SSPL addon
+# KHInsider SSPL add-on
 
-A ShineStream Android Mobile SSPL addon for browsing KHInsider's video-game-music album catalogue.
+ShineStream add-on for searching KHInsider's video-game soundtrack album catalogue.
 
-## Package contents
+## Features
 
-- `manifest.json` — declares a `music` catalogue with a required search field.
-- `index.js` — searches KHInsider and resolves album metadata.
+- Search KHInsider's public album catalogue.
+- Resolve album metadata.
+- Expose a stream action that opens the original album page in a browser.
+- Validate album IDs and restrict resolved pages to downloads.khinsider.com.
 
-## Current scope
+## Stream behavior
 
-This first version is a **catalogue and metadata browser**. It returns album names and links to the corresponding pages on the original KHInsider website. It does not extract audio URLs, proxy audio, or provide bulk-download functionality.
+The stream handler intentionally returns an `externalUrl` browser hand-off, not a direct audio file. It does not scrape, proxy, or bulk-download copyrighted audio. This lets users visit the source page and review its available content and usage terms.
 
-## Build the SSPL package
+The current ShineStream music playback UI is not yet wired to consume add-on stream responses, so this endpoint is available to the add-on protocol but does not make the in-app player play KHInsider audio.
 
-Create a ZIP containing these two files at its root:
+## Package
 
-```text
-manifest.json
-index.js
-```
-
-Rename the resulting ZIP file to:
-
-```text
-KHInsider.sspl
-```
-
-Then import it through ShineStream's local addon importer.
+Create a ZIP containing `manifest.json` and `index.js` at its root, then rename it to `KHInsider.sspl` and import it through ShineStream's local add-on importer.
 
 ## Notes
 
-- Search uses KHInsider's public search page.
-- Requests are made on demand; results are not mirrored or cached by this addon.
-- The site may change its HTML, which can require parser updates.
+- Search requests are made on demand and are not mirrored or cached by this add-on.
+- KHInsider may change its page markup, which can require parser updates.
 - KHInsider is an independent third-party website and is not affiliated with ShineStream.
