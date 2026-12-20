@@ -26,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +39,7 @@ import com.nuvio.app.features.music.MusicPlaylistRepository
 import com.nuvio.app.features.music.MusicPlaylistTrack
 import com.nuvio.app.features.music.MusicPlaybackRepository
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -352,7 +352,12 @@ internal fun MusicMiniPlayer(onClick: () -> Unit, modifier: Modifier = Modifier)
 
 @Composable
 internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    var progress by remember { mutableFloatStateOf(0.36f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            MusicPlaybackRepository.refreshProgress()
+            delay(500)
+        }
+    }
     val playbackState by MusicPlaybackRepository.state.collectAsStateWithLifecycle()
     var repeatMode by remember { mutableIntStateOf(0) }
     var shuffle by remember { mutableIntStateOf(0) }
@@ -476,16 +481,23 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
 
         // Seek bar and time labels.
         Slider(
-            value = progress,
-            onValueChange = { progress = it },
+            value = if (playbackState.durationMs > 0L)
+                (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
+                else 0f,
+            onValueChange = { fraction ->
+                if (playbackState.durationMs > 0L) {
+                    MusicPlaybackRepository.seekTo((fraction * playbackState.durationMs).toLong())
+                }
+            },
+            enabled = playbackState.durationMs > 0L,
             modifier = Modifier.fillMaxWidth(),
         )
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("00:00", color = MusicMuted, fontSize = 11.sp)
-            Text("—:—", color = MusicMuted, fontSize = 11.sp)
+            Text(formatMusicTime(playbackState.positionMs), color = MusicMuted, fontSize = 11.sp)
+            Text(formatMusicTime(playbackState.durationMs), color = MusicMuted, fontSize = 11.sp)
         }
 
         Spacer(Modifier.height(12.dp))
@@ -507,7 +519,8 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
                 )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("|◀", color = MusicText, fontSize = 27.sp)
+                Text("|◀", color = MusicText, fontSize = 27.sp,
+                    modifier = Modifier.clickable { MusicPlaybackRepository.previous() })
                 Spacer(Modifier.height(12.dp))
                 Text("≡", color = MusicMuted, fontSize = 21.sp)
             }
@@ -524,7 +537,8 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
                 )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("▶|", color = MusicText, fontSize = 27.sp)
+                Text("▶|", color = MusicText, fontSize = 27.sp,
+                    modifier = Modifier.clickable { MusicPlaybackRepository.next() })
                 Spacer(Modifier.height(12.dp))
                 Text("⚙", color = MusicMuted, fontSize = 20.sp)
             }
@@ -540,8 +554,45 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
             }
         }
 
-        Spacer(Modifier.weight(0.7f))
+        if (playbackState.queue.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("UP NEXT", color = MusicMuted, fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Spacer(Modifier.weight(1f))
+                Text("${playbackState.currentIndex + 1} / ${playbackState.queue.size}",
+                    color = MusicMuted, fontSize = 10.sp)
+            }
+            playbackState.queue.drop(playbackState.currentIndex + 1).take(3).forEachIndexed { index, track ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .clickable { MusicPlaybackRepository.playAt(playbackState.currentIndex + index + 1) }
+                        .padding(vertical = 7.dp, horizontal = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${index + 1}", color = MusicMuted, fontSize = 11.sp,
+                        modifier = Modifier.width(24.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, color = MusicText, fontSize = 12.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, color = MusicMuted, fontSize = 10.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("▶", color = MusicAccent, fontSize = 12.sp)
+                }
+            }
+        }
+        playbackState.error?.let { Text(it, color = Color(0xFFE6A09A), fontSize = 11.sp) }
+        Spacer(Modifier.weight(0.35f))
     }
+}
+
+private fun formatMusicTime(milliseconds: Long): String {
+    if (milliseconds <= 0L) return "0:00"
+    val totalSeconds = milliseconds / 1000L
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return "$minutes:" + seconds.toString().padStart(2, '0')
 }
 
 @Composable
