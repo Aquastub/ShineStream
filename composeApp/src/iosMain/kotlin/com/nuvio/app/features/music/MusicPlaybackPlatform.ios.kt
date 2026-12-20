@@ -17,7 +17,10 @@ internal actual object MusicPlaybackPlatform {
             error = null
         )
         player?.pause()
-        player = AVPlayer.playerWithURL(nsUrl).also { it.play() }
+        player = AVPlayer.playerWithURL(nsUrl).also {
+            it.play()
+            MusicPlaybackRepository.onPlaybackStarted(url)
+        }
     }
 
     actual fun pause() {
