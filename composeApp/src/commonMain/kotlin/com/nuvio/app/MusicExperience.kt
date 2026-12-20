@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.music.MusicCatalogRepository
+import com.nuvio.app.features.music.MusicCatalogEntry
 import com.nuvio.app.features.downloads.DownloadEnqueueResult
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.music.MusicPlaylistRepository
@@ -77,9 +78,10 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
         MusicCatalogRepository.load()
     }
 
-    if (selectedAlbum != null) {
+    val albumToOpen = selectedAlbum
+    if (albumToOpen != null) {
         MusicAlbumContentsScreen(
-            entry = selectedAlbum!!,
+            entry = albumToOpen,
             onBack = { selectedAlbum = null },
             onOpenNowPlaying = onOpenNowPlaying,
             modifier = modifier,
