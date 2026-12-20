@@ -128,8 +128,8 @@ object MusicCatalogRepository {
             }.getOrDefault(emptyList())
         }
 
-    suspend fun play(entry: MusicCatalogEntry): Boolean {
-        val tracks = resolveStreams(entry).mapNotNull { stream ->
+    suspend fun tracks(entry: MusicCatalogEntry): List<MusicQueueTrack> =
+        resolveStreams(entry).mapNotNull { stream ->
             val url = stream["url"]?.jsonPrimitive?.content
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
                 ?: return@mapNotNull null
@@ -142,9 +142,19 @@ object MusicCatalogRepository {
                 url = url,
             )
         }
+
+    suspend fun play(entry: MusicCatalogEntry): Boolean {
+        val tracks = tracks(entry)
         if (tracks.isEmpty()) return false
         MusicPlaybackRepository.playQueue(tracks)
         return MusicPlaybackRepository.state.value.sourceUrl == tracks.first().url
+    }
+
+    suspend fun playTrackList(tracks: List<MusicQueueTrack>, startIndex: Int = 0): Boolean {
+        if (tracks.isEmpty()) return false
+        MusicPlaybackRepository.playQueue(tracks)
+        if (startIndex > 0) MusicPlaybackRepository.playAt(startIndex.coerceIn(0, tracks.lastIndex))
+        return true
     }
 
     suspend fun download(entry: MusicCatalogEntry): DownloadEnqueueResult = withContext(Dispatchers.Default) {
