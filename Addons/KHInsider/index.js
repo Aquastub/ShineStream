@@ -98,6 +98,33 @@ function firstTextAfter(html, label) {
   return match ? plainText(match[1]) : "";
 }
 
+function safeAudioUrl(value) {
+  if (!value) return null;
+  try {
+    const url = new URL(value, BASE);
+    const host = url.hostname.toLowerCase();
+    const allowedHost = host === "vgmtreasurechest.com" || host.endsWith(".vgmtreasurechest.com");
+    const extension = url.pathname.toLowerCase().match(/\.(mp3|ogg|oga|flac|wav|m4a|aac)$/);
+    return url.protocol === "https:" && allowedHost && extension ? url.href : null;
+  } catch (_) { return null; }
+}
+
+function extractAudioUrl(html) {
+  const candidates = [];
+  for (const tag of html.match(/<(?:audio|source)\b[^>]*>/gi) || []) {
+    candidates.push(getAttribute(tag, "src"));
+  }
+  for (const tag of html.match(/<a\b[^>]*>/gi) || []) {
+    const href = getAttribute(tag, "href");
+    if (/\.(mp3|ogg|oga|flac|wav|m4a|aac)(?:[?#]|$)/i.test(href)) candidates.push(href);
+  }
+  for (const candidate of candidates) {
+    const safe = safeAudioUrl(candidate);
+    if (safe) return safe;
+  }
+  return null;
+}
+
 function parseTracks(html, albumUrl) {
   const tracks = [], table = html.match(/<table\b[^>]*id=["']songlist["'][^>]*>([\s\S]*?)<\/table>/i);
   if (!table) return tracks;
@@ -182,12 +209,32 @@ async function handle(request) {
     }
   }
   if (request.resource === "stream") {
-    const url = safeAlbumUrl(request.id);
-    if (!url) return { streams: [] };
-    // External hand-off only: no direct CDN audio extraction or file downloading.
-    return { streams: [{ name: "Open KHInsider player",
-      description: "Continue on the original album page and use its built-in player.",
-      externalUrl: url }] };
+    const albumUrl = safeAlbumUrl(request.id);
+    if (!albumUrl) return { streams: [] };
+    try {
+      const albumHtml = await getPage(albumUrl);
+      const tracks = parseTracks(albumHtml, albumUrl);
+      const streams = [];
+      for (const track of tracks) {
+        try {
+          const trackHtml = await getPage(track.url);
+          const audioUrl = extractAudioUrl(trackHtml);
+          if (audioUrl) streams.push({
+            name: track.name,
+            title: track.name,
+            description: [track.disc && "Disc " + track.disc, track.track && "Track " + track.track,
+              track.duration].filter(Boolean).join(" · "),
+            url: audioUrl
+          });
+        } catch (error) {
+          console.error("KHInsider track lookup failed:", error && error.message);
+        }
+      }
+      return { streams };
+    } catch (error) {
+      console.error("KHInsider stream lookup failed:", error && error.message);
+      return { streams: [] };
+    }
   }
   return {};
 }
