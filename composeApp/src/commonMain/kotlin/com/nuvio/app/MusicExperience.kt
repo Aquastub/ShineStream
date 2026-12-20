@@ -326,6 +326,12 @@ internal fun MusicLibraryScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier
 
 @Composable
 internal fun MusicMiniPlayer(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    LaunchedEffect(Unit) {
+        while (true) {
+            MusicPlaybackRepository.refreshProgress()
+            delay(500)
+        }
+    }
     val playbackState by MusicPlaybackRepository.state.collectAsStateWithLifecycle()
     val progress = if (playbackState.durationMs > 0L)
         (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
