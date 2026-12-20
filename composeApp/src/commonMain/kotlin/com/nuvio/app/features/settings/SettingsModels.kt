@@ -26,7 +26,6 @@ import nuvio.composeapp.generated.resources.compose_settings_page_media_servers
 import nuvio.composeapp.generated.resources.compose_settings_page_meta_screen
 import nuvio.composeapp.generated.resources.compose_settings_page_notifications
 import nuvio.composeapp.generated.resources.compose_settings_page_playback
-import nuvio.composeapp.generated.resources.compose_settings_page_plugins
 import nuvio.composeapp.generated.resources.compose_settings_page_poster_customization
 import nuvio.composeapp.generated.resources.compose_settings_page_root
 import nuvio.composeapp.generated.resources.compose_settings_page_streams
@@ -123,10 +122,12 @@ internal enum class SettingsPage(
         category = SettingsCategory.General,
         parentPage = Root,
     ),
+    // Keep the legacy route name so saved navigation state can still resolve it.
+    // It now opens the unified Add-ons page.
     Plugins(
-        titleRes = Res.string.compose_settings_page_plugins,
+        titleRes = Res.string.compose_settings_page_addons,
         category = SettingsCategory.General,
-        parentPage = ContentDiscovery,
+        parentPage = Addons,
     ),
     MediaServers(
         titleRes = Res.string.compose_settings_page_media_servers,
