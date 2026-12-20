@@ -326,6 +326,10 @@ internal fun MusicLibraryScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier
 
 @Composable
 internal fun MusicMiniPlayer(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val playbackState by MusicPlaybackRepository.state.collectAsStateWithLifecycle()
+    val progress = if (playbackState.durationMs > 0L)
+        (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
+        else 0f
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(17.dp)).background(MusicSurfaceRaised)
@@ -335,17 +339,36 @@ internal fun MusicMiniPlayer(onClick: () -> Unit, modifier: Modifier = Modifier)
             MusicArtwork(Modifier.size(43.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Now playing", color = MusicText, fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text("Open the player", color = MusicMuted, fontSize = 10.sp, maxLines = 1)
+                Text(
+                    playbackState.title,
+                    color = MusicText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    playbackState.artist,
+                    color = MusicMuted,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Text("↶", color = MusicMuted, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 5.dp))
-            Text("Ⅱ", color = MusicAccent, fontSize = 20.sp, modifier = Modifier.padding(horizontal = 7.dp))
-            Text("↷", color = MusicMuted, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 5.dp))
+            Text("↶", color = MusicMuted, fontSize = 18.sp,
+                modifier = Modifier.clickable { MusicPlaybackRepository.previous() }.padding(horizontal = 5.dp))
+            Text(
+                if (playbackState.isPlaying) "Ⅱ" else "▶",
+                color = MusicAccent,
+                fontSize = 20.sp,
+                modifier = Modifier.clickable { MusicPlaybackRepository.togglePlayback() }.padding(horizontal = 7.dp),
+            )
+            Text("↷", color = MusicMuted, fontSize = 18.sp,
+                modifier = Modifier.clickable { MusicPlaybackRepository.next() }.padding(horizontal = 5.dp))
         }
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().height(2.dp).clip(CircleShape).background(Color(0xFF554957))) {
-            Box(Modifier.fillMaxWidth(0.36f).height(2.dp).background(MusicAccent))
+            Box(Modifier.fillMaxWidth(progress).height(2.dp).background(MusicAccent))
         }
     }
 }
