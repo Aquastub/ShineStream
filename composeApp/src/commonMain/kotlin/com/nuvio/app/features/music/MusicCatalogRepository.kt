@@ -135,7 +135,7 @@ object MusicCatalogRepository {
             ?: return false
         val title = stream["title"]?.jsonPrimitive?.content
             ?: stream["name"]?.jsonPrimitive?.content ?: entry.name
-        MusicPlaybackRepository.play(title, entry.addonName, entry.poster, url)
+        MusicPlaybackRepository.play(title, entry.name, entry.poster, url)
         return MusicPlaybackRepository.state.value.sourceUrl == url
     }
 
