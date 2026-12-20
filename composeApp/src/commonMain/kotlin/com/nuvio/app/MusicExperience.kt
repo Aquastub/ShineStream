@@ -1,6 +1,10 @@
 package com.nuvio.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -341,7 +345,7 @@ internal fun MusicMiniPlayer(onClick: () -> Unit, modifier: Modifier = Modifier)
             .clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 9.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            MusicArtwork(Modifier.size(43.dp))
+            MusicArtwork(Modifier.size(43.dp), artworkUrl = playbackState.artwork)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -387,131 +391,67 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
         }
     }
     val playbackState by MusicPlaybackRepository.state.collectAsStateWithLifecycle()
-    var repeatMode by remember { mutableIntStateOf(0) }
-    var shuffle by remember { mutableIntStateOf(0) }
-    var liked by remember { mutableIntStateOf(0) }
+    var liked by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(true) }
+    val progress = if (playbackState.durationMs > 0L) {
+        (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
 
     Column(
-        modifier = modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                listOf(Color(0xFF281827), MusicBackground, MusicBackground)
-            )
-        ).padding(horizontal = 22.dp, vertical = 12.dp),
+        modifier = modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF281827), MusicBackground, MusicBackground)))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 22.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Header mirrors the fork's "Enjoying from" player bar.
         Row(
             Modifier.fillMaxWidth().height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                "⌄",
-                color = MusicText,
-                fontSize = 30.sp,
-                modifier = Modifier.clickable(onClick = onBack).padding(end = 10.dp),
-            )
+            Text("⌄", color = MusicText, fontSize = 30.sp,
+                modifier = Modifier.clickable(onClick = onBack).padding(end = 10.dp))
             Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("NOW PLAYING", color = MusicMuted, fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 Text(
-                    "ENJOYING FROM",
-                    color = MusicMuted,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.4.sp,
-                )
-                Text(
-                    playbackState.artist,
-                    color = MusicAccent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    if (playbackState.queue.isEmpty()) "Nothing in queue"
+                    else "TRACK ${playbackState.currentIndex + 1} OF ${playbackState.queue.size}",
+                    color = MusicAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                 )
             }
             Spacer(Modifier.weight(1f))
-            Text("☷", color = MusicText, fontSize = 21.sp,
-                modifier = Modifier.padding(horizontal = 7.dp))
-            Text("•••", color = MusicText, fontSize = 19.sp,
-                modifier = Modifier.padding(start = 5.dp))
-        }
-
-        Spacer(Modifier.weight(0.55f))
-
-        // Large square cover, with a soft ambient color field behind it.
-        Box(
-            Modifier.fillMaxWidth().weight(4.1f),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier.fillMaxWidth(0.88f).fillMaxSize(0.96f)
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(
-                        Brush.radialGradient(
-                            listOf(Color(0x664F314E), Color(0x00301C31))
-                        )
-                    )
-            )
-            MusicArtwork(
-                Modifier.fillMaxWidth(0.82f).aspectRatio(1f),
-                large = true,
-            )
+            Text("☷", color = if (showQueue) MusicAccent else MusicText, fontSize = 21.sp,
+                modifier = Modifier.clickable { showQueue = !showQueue }.padding(8.dp))
         }
 
         Spacer(Modifier.height(18.dp))
+        MusicArtwork(
+            Modifier.fillMaxWidth().aspectRatio(1f),
+            large = true,
+            artworkUrl = playbackState.artwork,
+        )
+        Spacer(Modifier.height(22.dp))
 
-        // Track information and quick actions follow the fork's compact row.
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    playbackState.title,
-                    color = MusicText,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    playbackState.title, color = MusicText, fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    playbackState.artist,
-                    color = MusicMuted,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    playbackState.artist, color = MusicMuted, fontSize = 13.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                "↓",
-                color = MusicAccent,
-                fontSize = 21.sp,
-                modifier = Modifier.clickable {
-                    playbackState.sourceUrl?.let { url ->
-                        DownloadsRepository.enqueueMusic(
-                            trackId = "music:now-playing:" + url.hashCode(),
-                            title = playbackState.title,
-                            artist = playbackState.artist,
-                            addonName = "Music Add-on",
-                            sourceUrl = url,
-                            poster = playbackState.artwork,
-                        )
-                    }
-                }.padding(horizontal = 7.dp),
-            )
-            Text(
-                if (liked == 1) "♥" else "♡",
-                color = MusicAccent,
-                fontSize = 27.sp,
-                modifier = Modifier.clickable { liked = 1 - liked }.padding(start = 7.dp),
-            )
+            Text(if (liked) "♥" else "♡", color = MusicAccent, fontSize = 29.sp,
+                modifier = Modifier.clickable { liked = !liked }.padding(start = 12.dp))
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        // Seek bar and time labels.
+        Spacer(Modifier.height(18.dp))
         Slider(
-            value = if (playbackState.durationMs > 0L)
-                (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
-                else 0f,
+            value = progress,
             onValueChange = { fraction ->
                 if (playbackState.durationMs > 0L) {
                     MusicPlaybackRepository.seekTo((fraction * playbackState.durationMs).toLong())
@@ -520,38 +460,25 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
             enabled = playbackState.durationMs > 0L,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatMusicTime(playbackState.positionMs), color = MusicMuted, fontSize = 11.sp)
             Text(formatMusicTime(playbackState.durationMs), color = MusicMuted, fontSize = 11.sp)
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        // Main five-control layout inspired by BloomeeTunes' player.
+        Spacer(Modifier.height(16.dp))
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("◷", color = MusicMuted, fontSize = 23.sp)
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    when (repeatMode) { 1 -> "↻¹"; 2 -> "↻"; else -> "↻" },
-                    color = if (repeatMode == 0) MusicMuted else MusicAccent,
-                    fontSize = 21.sp,
-                    modifier = Modifier.clickable { repeatMode = (repeatMode + 1) % 3 },
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("|◀", color = MusicText, fontSize = 27.sp,
-                    modifier = Modifier.clickable { MusicPlaybackRepository.previous() })
-                Spacer(Modifier.height(12.dp))
-                Text("≡", color = MusicMuted, fontSize = 21.sp)
-            }
+            Text(
+                if (playbackState.shuffleEnabled) "⇄" else "⇄",
+                color = if (playbackState.shuffleEnabled) MusicAccent else MusicMuted,
+                fontSize = 23.sp,
+                modifier = Modifier.clickable { MusicPlaybackRepository.toggleShuffle() }.padding(8.dp),
+            )
+            Text("|◀", color = MusicText, fontSize = 27.sp,
+                modifier = Modifier.clickable { MusicPlaybackRepository.previous() }.padding(8.dp))
             Box(
                 Modifier.size(68.dp).clip(CircleShape).background(MusicAccent)
                     .clickable { MusicPlaybackRepository.togglePlayback() },
@@ -559,59 +486,62 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
             ) {
                 Text(
                     if (playbackState.isPlaying) "Ⅱ" else "▶",
-                    color = MusicBackground,
-                    fontSize = 29.sp,
-                    fontWeight = FontWeight.Bold,
+                    color = MusicBackground, fontSize = 29.sp, fontWeight = FontWeight.Bold,
                 )
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("▶|", color = MusicText, fontSize = 27.sp,
-                    modifier = Modifier.clickable { MusicPlaybackRepository.next() })
-                Spacer(Modifier.height(12.dp))
-                Text("⚙", color = MusicMuted, fontSize = 20.sp)
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    "⇄",
-                    color = if (shuffle == 1) MusicAccent else MusicMuted,
-                    fontSize = 23.sp,
-                    modifier = Modifier.clickable { shuffle = 1 - shuffle },
-                )
-                Spacer(Modifier.height(12.dp))
-                Text("↗", color = MusicMuted, fontSize = 20.sp)
-            }
+            Text("▶|", color = MusicText, fontSize = 27.sp,
+                modifier = Modifier.clickable { MusicPlaybackRepository.next() }.padding(8.dp))
+            Text(
+                when (playbackState.repeatMode) { 1 -> "↻¹"; 2 -> "↻"; else -> "↻" },
+                color = if (playbackState.repeatMode == 0) MusicMuted else MusicAccent,
+                fontSize = 23.sp,
+                modifier = Modifier.clickable { MusicPlaybackRepository.cycleRepeatMode() }.padding(8.dp),
+            )
         }
 
-        if (playbackState.queue.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
+        playbackState.error?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(it, color = Color(0xFFE6A09A), fontSize = 11.sp)
+        }
+
+        if (showQueue) {
+            Spacer(Modifier.height(24.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("UP NEXT", color = MusicMuted, fontSize = 10.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                 Spacer(Modifier.weight(1f))
-                Text("${playbackState.currentIndex + 1} / ${playbackState.queue.size}",
-                    color = MusicMuted, fontSize = 10.sp)
+                Text("${playbackState.queue.size} TRACKS", color = MusicMuted, fontSize = 10.sp)
             }
-            playbackState.queue.drop(playbackState.currentIndex + 1).take(3).forEachIndexed { index, track ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                        .clickable { MusicPlaybackRepository.playAt(playbackState.currentIndex + index + 1) }
-                        .padding(vertical = 7.dp, horizontal = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("${index + 1}", color = MusicMuted, fontSize = 11.sp,
-                        modifier = Modifier.width(24.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(track.title, color = MusicText, fontSize = 12.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(track.artist, color = MusicMuted, fontSize = 10.sp,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(8.dp))
+            if (playbackState.queue.isEmpty()) {
+                MusicEmptyState("Queue is empty", "Choose a track from a music source to start listening.")
+            } else {
+                playbackState.queue.forEachIndexed { index, track ->
+                    val isCurrent = index == playbackState.currentIndex
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .background(if (isCurrent) MusicSurfaceRaised else Color.Transparent)
+                            .clickable { MusicPlaybackRepository.playAt(index) }
+                            .padding(horizontal = 9.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MusicArtwork(Modifier.size(42.dp), artworkUrl = track.artwork)
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(track.title, color = if (isCurrent) MusicAccent else MusicText,
+                                fontSize = 12.sp, fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.artist, color = MusicMuted, fontSize = 10.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (isCurrent) Text(if (playbackState.isPlaying) "♫" else "Ⅱ",
+                            color = MusicAccent, fontSize = 17.sp)
+                        else Text("▶", color = MusicMuted, fontSize = 12.sp)
                     }
-                    Text("▶", color = MusicAccent, fontSize = 12.sp)
                 }
             }
         }
-        playbackState.error?.let { Text(it, color = Color(0xFFE6A09A), fontSize = 11.sp) }
-        Spacer(Modifier.weight(0.35f))
+        Spacer(Modifier.height(22.dp))
     }
 }
 
@@ -694,7 +624,7 @@ private fun MusicEmptyState(title: String, detail: String) {
 }
 
 @Composable
-private fun MusicArtwork(modifier: Modifier = Modifier, large: Boolean = false) {
+private fun MusicArtwork(modifier: Modifier = Modifier, large: Boolean = false, artworkUrl: String? = null) {
     Box(
         modifier = modifier.clip(RoundedCornerShape(if (large) 24.dp else 12.dp)).background(
             Brush.linearGradient(
@@ -703,14 +633,23 @@ private fun MusicArtwork(modifier: Modifier = Modifier, large: Boolean = false) 
         ),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.fillMaxSize().padding(if (large) 22.dp else 7.dp)
-                .clip(RoundedCornerShape(if (large) 20.dp else 9.dp))
-                .background(Color(0x16FFFFFF)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("♫", color = MusicAccent, fontSize = if (large) 100.sp else 28.sp,
-                fontWeight = FontWeight.Bold)
+        if (!artworkUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = artworkUrl,
+                contentDescription = "Album artwork",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Box(
+                Modifier.fillMaxSize().padding(if (large) 22.dp else 7.dp)
+                    .clip(RoundedCornerShape(if (large) 20.dp else 9.dp))
+                    .background(Color(0x16FFFFFF)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("♫", color = MusicAccent, fontSize = if (large) 100.sp else 28.sp,
+                    fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
