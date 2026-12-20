@@ -84,6 +84,15 @@ object MusicPlaybackRepository {
         if (index in queue.indices) playTrackAt(index)
     }
 
+    fun onTrackCompleted() {
+        val current = mutableState.value
+        if (current.currentIndex < current.queue.lastIndex) {
+            next()
+        } else {
+            mutableState.value = current.copy(isPlaying = false, positionMs = current.durationMs)
+        }
+    }
+
     fun next() {
         val current = mutableState.value
         if (current.queue.isEmpty()) return
