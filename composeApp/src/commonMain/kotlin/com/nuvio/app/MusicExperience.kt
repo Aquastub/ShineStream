@@ -67,6 +67,16 @@ private val MusicBorder = Color(0x24FFFFFF)
 @Composable
 internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
     var search by remember { mutableStateOf("") }
+    var selectedAlbum by remember { mutableStateOf<MusicCatalogEntry?>(null) }
+    if (selectedAlbum != null) {
+        MusicAlbumContentsScreen(
+            entry = selectedAlbum!!,
+            onBack = { selectedAlbum = null },
+            onOpenNowPlaying = onOpenNowPlaying,
+            modifier = modifier,
+        )
+        return
+    }
     val catalogState by MusicCatalogRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var downloadFeedback by remember { mutableStateOf<String?>(null) }
@@ -153,7 +163,7 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                         items(catalogState.entries.take(12), key = { "${it.addonId}|${it.id}" }) { entry ->
                             Column(
-                                Modifier.width(142.dp).clickable { scope.launch { MusicCatalogRepository.play(entry) }; onOpenNowPlaying() }
+                                Modifier.width(142.dp).clickable { selectedAlbum = entry }
                             ) {
                                 MusicArtwork(Modifier.fillMaxWidth().height(142.dp), large = true, artworkUrl = entry.poster)
                                 Spacer(Modifier.height(8.dp))
@@ -173,7 +183,7 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
                         title = entry.name,
                         subtitle = entry.addonName + " · " + entry.catalogName,
                         description = entry.description,
-                        onClick = { scope.launch { MusicCatalogRepository.play(entry) }; onOpenNowPlaying() },
+                        onClick = { selectedAlbum = entry },
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("↓", color = MusicAccent, fontSize = 20.sp,
@@ -208,6 +218,104 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
         }
         downloadFeedback?.let { message -> item { Text(message, color = MusicAccent, fontSize = 11.sp) } }
         catalogState.error?.let { message -> item { Text(message, color = Color(0xFFE6A09A), fontSize = 11.sp) } }
+    }
+}
+
+@Composable
+private fun MusicAlbumContentsScreen(
+    entry: MusicCatalogEntry,
+    onBack: () -> Unit,
+    onOpenNowPlaying: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var tracks by remember(entry.id, entry.addonId) { mutableStateOf<List<com.nuvio.app.features.music.MusicQueueTrack>>(emptyList()) }
+    var loading by remember(entry.id, entry.addonId) { mutableStateOf(true) }
+    var error by remember(entry.id, entry.addonId) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(entry.id, entry.addonId) {
+        loading = true
+        error = null
+        runCatching { MusicCatalogRepository.tracks(entry) }
+            .onSuccess { tracks = it }
+            .onFailure { error = it.message ?: "Could not load this album." }
+        loading = false
+        if (tracks.isEmpty() && error == null) error = "This album did not provide any playable tracks."
+    }
+
+    Column(
+        modifier.fillMaxSize().background(MusicBackground)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", color = MusicText, fontSize = 30.sp,
+                modifier = Modifier.clickable(onClick = onBack).padding(end = 12.dp))
+            Text("ALBUM", color = MusicMuted, fontSize = 10.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MusicArtwork(Modifier.size(116.dp), large = true, artworkUrl = entry.poster)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(entry.name, color = MusicText, fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(6.dp))
+                Text(entry.addonName, color = MusicMuted, fontSize = 12.sp)
+                Text(if (loading) "Loading tracks…" else "${tracks.size} tracks",
+                    color = MusicMuted, fontSize = 11.sp)
+            }
+        }
+        entry.description?.takeIf { it.isNotBlank() }?.let {
+            Spacer(Modifier.height(14.dp))
+            Text(it, color = MusicMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+        Spacer(Modifier.height(20.dp))
+        if (!loading && tracks.isNotEmpty()) {
+            Surface(
+                color = MusicAccent,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.clickable {
+                    scope.launch {
+                        if (MusicCatalogRepository.playTrackList(tracks)) onOpenNowPlaying()
+                    }
+                },
+            ) {
+                Text("▶  PLAY ALBUM", color = MusicBackground, fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 13.dp))
+            }
+            Spacer(Modifier.height(20.dp))
+            MusicSectionHeading("Album tracks", "TRACKLIST")
+            Spacer(Modifier.height(8.dp))
+            tracks.forEachIndexed { index, track ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                        .clickable {
+                            scope.launch {
+                                if (MusicCatalogRepository.playTrackList(tracks, index)) onOpenNowPlaying()
+                            }
+                        }
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text((index + 1).toString().padStart(2, '0'), color = MusicMuted, fontSize = 11.sp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(track.title, color = MusicText, fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(track.artist, color = MusicMuted, fontSize = 10.sp,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("▶", color = MusicAccent, fontSize = 13.sp)
+                }
+            }
+        } else if (loading) {
+            Text("Fetching the album tracklist…", color = MusicMuted, fontSize = 12.sp)
+        } else {
+            MusicEmptyState("Tracklist unavailable", error ?: "The add-on returned no tracks for this album.")
+        }
+        Spacer(Modifier.height(28.dp))
     }
 }
 
