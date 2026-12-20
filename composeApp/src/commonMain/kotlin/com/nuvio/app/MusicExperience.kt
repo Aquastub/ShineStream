@@ -526,10 +526,13 @@ internal fun MusicMiniPlayer(onClick: () -> Unit, modifier: Modifier = Modifier)
                 var upwardDrag = 0f
                 detectVerticalDragGestures(
                     onVerticalDrag = { change, dragAmount ->
-                        if (dragAmount < 0f) upwardDrag += dragAmount
+                        if (dragAmount < 0f) upwardDrag += dragAmount else upwardDrag = 0f
                         if (upwardDrag < -12f) change.consume()
                     },
-                    onDragEnd = { if (upwardDrag < -34f) onClick() },
+                    onDragEnd = {
+                        if (upwardDrag < -34f) onClick()
+                        upwardDrag = 0f
+                    },
                     onDragCancel = { upwardDrag = 0f },
                 )
             }
