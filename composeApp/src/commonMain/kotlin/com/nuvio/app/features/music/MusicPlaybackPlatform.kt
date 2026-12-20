@@ -79,6 +79,11 @@ object MusicPlaybackRepository {
             }
     }
 
+    fun playAt(index: Int) {
+        val queue = mutableState.value.queue
+        if (index in queue.indices) playTrackAt(index)
+    }
+
     fun next() {
         val current = mutableState.value
         if (current.queue.isEmpty()) return
