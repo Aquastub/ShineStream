@@ -30,6 +30,8 @@ data class MusicPlaybackState(
     val currentIndex: Int = -1,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    val repeatMode: Int = 0,
+    val shuffleEnabled: Boolean = false,
 )
 
 object MusicPlaybackRepository {
@@ -95,11 +97,38 @@ object MusicPlaybackRepository {
 
     fun onTrackCompleted() {
         val current = mutableState.value
-        if (current.currentIndex < current.queue.lastIndex) {
-            next()
-        } else {
-            mutableState.value = current.copy(isPlaying = false, positionMs = current.durationMs)
+        when {
+            current.repeatMode == 1 -> playTrackAt(current.currentIndex)
+            current.currentIndex < current.queue.lastIndex -> next()
+            current.repeatMode == 2 -> playTrackAt(0)
+            else -> mutableState.value = current.copy(isPlaying = false, positionMs = current.durationMs)
         }
+    }
+
+    fun cycleRepeatMode() {
+        mutableState.value = mutableState.value.copy(
+            repeatMode = (mutableState.value.repeatMode + 1) % 3,
+        )
+    }
+
+    fun toggleShuffle() {
+        val current = mutableState.value
+        if (current.queue.size < 3) {
+            mutableState.value = current.copy(shuffleEnabled = !current.shuffleEnabled)
+            return
+        }
+        val currentTrack = current.queue.getOrNull(current.currentIndex) ?: return
+        val remaining = current.queue.filterIndexed { index, _ -> index != current.currentIndex }
+        val reordered = if (!current.shuffleEnabled) {
+            listOf(currentTrack) + remaining.shuffled()
+        } else {
+            listOf(currentTrack) + remaining
+        }
+        mutableState.value = current.copy(
+            queue = reordered,
+            currentIndex = 0,
+            shuffleEnabled = !current.shuffleEnabled,
+        )
     }
 
     fun next() {
