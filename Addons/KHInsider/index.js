@@ -127,25 +127,23 @@ function extractAudioUrl(html) {
 
 function parseTracks(html, albumUrl) {
   const tracks = [];
-  const tables = html.match(/<table\\b[^>]*>[\\s\\S]*?<\\/table>/gi) || [];
+  const tables = html.match(/<table\b[^>]*>[\s\S]*?<\/table>/gi) || [];
   const table = tables.find(value =>
-    /\\bid=["']songlist["']/i.test(value.slice(0, value.indexOf(">"))) ||
+    /\bid=["']songlist["']/i.test(value.slice(0, value.indexOf(">"))) ||
     /playlistDownloadSong|album-track-number|songlist_header/i.test(value)
   );
   if (!table) return tracks;
 
-  const albumPath = new URL(albumUrl).pathname.replace(/\\/$/, "") + "/";
-  const rows = table.match(/<tr\\b[\\s\\S]*?<\\/tr>/gi) || [];
+  const albumPath = new URL(albumUrl).pathname.replace(/\/$/, "") + "/";
+  const rows = table.match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
   const seen = new Set();
 
   for (const row of rows) {
-    // Inspect every link: rows can contain title, duration, file-size and
-    // download-control anchors, so the first anchor is not always the song.
-    const anchors = row.match(/<a\\b[^>]*>[\\s\\S]*?<\\/a>/gi) || [];
+    const anchors = row.match(/<a\b[^>]*>[\s\S]*?<\/a>/gi) || [];
     let selected = null;
     for (const tag of anchors) {
       const url = safeSiteUrl(getAttribute(tag, "href"), albumPath);
-      const title = plainText(tag.replace(/^<a\\b[^>]*>/i, "").replace(/<\\/a>$/i, ""));
+      const title = plainText(tag.replace(/^<a\b[^>]*>/i, "").replace(/<\/a>$/i, ""));
       if (url && title && !/^get_app|download$/i.test(title)) {
         selected = { url, title };
         break;
@@ -153,9 +151,9 @@ function parseTracks(html, albumUrl) {
     }
     if (!selected || seen.has(selected.url)) continue;
 
-    const disc = plainText((row.match(/<td[^>]*class=["'][^"']*album-disc-number[^"']*["'][^>]*>([\\s\\S]*?)<\\/td>/i) || [,""])[1]);
-    const track = plainText((row.match(/<td[^>]*class=["'][^"']*album-track-number[^"']*["'][^>]*>([\\s\\S]*?)<\\/td>/i) || [,""])[1]);
-    const duration = plainText((row.match(/<td[^>]*class=["'][^"']*album-track-duration[^"']*["'][^>]*>([\\s\\S]*?)<\\/td>/i) || [,""])[1]);
+    const disc = plainText((row.match(/<td[^>]*class=["'][^"']*album-disc-number[^"']*["'][^>]*>([\s\S]*?)<\/td>/i) || [,""])[1]);
+    const track = plainText((row.match(/<td[^>]*class=["'][^"']*album-track-number[^"']*["'][^>]*>([\s\S]*?)<\/td>/i) || [,""])[1]);
+    const duration = plainText((row.match(/<td[^>]*class=["'][^"']*album-track-duration[^"']*["'][^>]*>([\s\S]*?)<\/td>/i) || [,""])[1]);
     tracks.push({
       name: selected.title,
       disc: disc || undefined,
