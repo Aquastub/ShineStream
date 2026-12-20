@@ -155,7 +155,7 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
                             Column(
                                 Modifier.width(142.dp).clickable { scope.launch { MusicCatalogRepository.play(entry) }; onOpenNowPlaying() }
                             ) {
-                                MusicArtwork(Modifier.fillMaxWidth().height(142.dp), large = true)
+                                MusicArtwork(Modifier.fillMaxWidth().height(142.dp), large = true, artworkUrl = entry.poster)
                                 Spacer(Modifier.height(8.dp))
                                 Text(entry.name, color = MusicText, fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold, maxLines = 2,
@@ -391,7 +391,6 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
         }
     }
     val playbackState by MusicPlaybackRepository.state.collectAsStateWithLifecycle()
-    var liked by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(true) }
     val progress = if (playbackState.durationMs > 0L) {
         (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -415,8 +414,11 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
                 Text("NOW PLAYING", color = MusicMuted, fontSize = 9.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 Text(
-                    if (playbackState.queue.isEmpty()) "Nothing in queue"
-                    else "TRACK ${playbackState.currentIndex + 1} OF ${playbackState.queue.size}",
+                    when {
+                        playbackState.isBuffering -> "LOADING TRACK"
+                        playbackState.queue.isEmpty() -> "QUEUE EMPTY"
+                        else -> "TRACK ${playbackState.currentIndex + 1} OF ${playbackState.queue.size}"
+                    },
                     color = MusicAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -445,8 +447,17 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(if (liked) "♥" else "♡", color = MusicAccent, fontSize = 29.sp,
-                modifier = Modifier.clickable { liked = !liked }.padding(start = 12.dp))
+            Text(
+                when {
+                    playbackState.isBuffering -> "LOADING AUDIO…"
+                    playbackState.isPlaying -> "PLAYING"
+                    playbackState.sourceUrl != null -> "PAUSED"
+                    else -> "NOTHING PLAYING"
+                },
+                color = if (playbackState.isPlaying) MusicAccent else MusicMuted,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+            )
         }
 
         Spacer(Modifier.height(18.dp))
@@ -485,7 +496,11 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if (playbackState.isPlaying) "Ⅱ" else "▶",
+                    when {
+                        playbackState.isBuffering -> "…"
+                        playbackState.isPlaying -> "Ⅱ"
+                        else -> "▶"
+                    },
                     color = MusicBackground, fontSize = 29.sp, fontWeight = FontWeight.Bold,
                 )
             }
