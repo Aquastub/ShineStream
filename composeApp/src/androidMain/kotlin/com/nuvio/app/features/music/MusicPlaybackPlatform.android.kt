@@ -25,16 +25,27 @@ internal actual object MusicPlaybackPlatform {
                     .build()
             )
             setDataSource(context, android.net.Uri.parse(url))
-            setOnPreparedListener {
+            setOnPreparedListener { mediaPlayer ->
+                if (mediaPlayer !== player) return@setOnPreparedListener
                 prepared = true
-                it.start()
+                runCatching { mediaPlayer.start() }
+                    .onSuccess { MusicPlaybackRepository.onPlaybackStarted(url) }
+                    .onFailure { error ->
+                        prepared = false
+                        MusicPlaybackRepository.onPlaybackError(
+                            url,
+                            error.message ?: "Android could not start this audio stream.",
+                        )
+                    }
             }
             setOnCompletionListener {
                 MusicPlaybackRepository.onTrackCompleted()
             }
             setOnErrorListener { _, what, extra ->
                 prepared = false
-                android.util.Log.e("ShineStreamMusic", "MediaPlayer error: $what/$extra")
+                val message = "Audio playback failed (MediaPlayer $what/$extra). The source may be unavailable or unsupported."
+                android.util.Log.e("ShineStreamMusic", message)
+                MusicPlaybackRepository.onPlaybackError(url, message)
                 true
             }
             prepareAsync()
