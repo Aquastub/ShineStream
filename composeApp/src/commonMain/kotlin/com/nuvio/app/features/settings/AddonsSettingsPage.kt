@@ -13,4 +13,4 @@ internal fun LazyListScope.addonsSettingsContent() {
     }
     // Repositories and script providers are managed as add-ons, not as a separate Plugins page.
     pluginsSettingsContent()
-    }
+}
