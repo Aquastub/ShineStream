@@ -57,31 +57,40 @@ object MusicPlaybackRepository {
             mutableState.value = current.copy(error = "Unsupported audio URL.")
             return
         }
+        mutableState.value = current.copy(
+            title = track.title,
+            artist = track.artist,
+            artwork = track.artwork,
+            sourceUrl = track.url,
+            currentIndex = index,
+            isPlaying = false,
+            error = null,
+            positionMs = 0L,
+            durationMs = 0L,
+        )
         runCatching { MusicPlaybackPlatform.play(track.url) }
-            .onSuccess {
-                mutableState.value = current.copy(
-                    title = track.title,
-                    artist = track.artist,
-                    artwork = track.artwork,
-                    sourceUrl = track.url,
-                    currentIndex = index,
-                    isPlaying = true,
-                    error = null,
-                    positionMs = 0L,
-                    durationMs = 0L,
-                )
-            }
             .onFailure { error ->
-                mutableState.value = current.copy(
-                    isPlaying = false,
-                    error = error.message ?: "Could not start audio playback.",
-                )
+                onPlaybackError(track.url, error.message ?: "Could not start audio playback.")
             }
     }
 
     fun playAt(index: Int) {
         val queue = mutableState.value.queue
         if (index in queue.indices) playTrackAt(index)
+    }
+
+    fun onPlaybackStarted(url: String) {
+        val current = mutableState.value
+        if (current.sourceUrl == url) {
+            mutableState.value = current.copy(isPlaying = true, error = null)
+        }
+    }
+
+    fun onPlaybackError(url: String, message: String) {
+        val current = mutableState.value
+        if (current.sourceUrl == url) {
+            mutableState.value = current.copy(isPlaying = false, error = message)
+        }
     }
 
     fun onTrackCompleted() {
