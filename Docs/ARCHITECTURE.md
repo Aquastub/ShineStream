@@ -1,6 +1,6 @@
 # ShineStream Architecture
 
-**Status:** Approved direction; incremental implementation  
+**Status:** Unified add-on direction; incremental implementation  
 **Repository:** `Aquastub/ShineStream`  
 **Implementation branch:** `feature/music-first-foundation`
 
@@ -43,16 +43,15 @@ Owns shared domain models, playback contracts, storage abstractions, networking 
 
 Owns tracks, albums, artists, playlists, queue state, library indexing, metadata and music-oriented search.
 
-### Addons
+### Add-ons
 
-Owns addon discovery, package validation, installation, updates, enable/disable state, permissions and runtime dispatch. The package extension is `.sspl`; see [SSPL Package Format](SSPL_FORMAT.md).
+Owns discovery, package validation, installation, updates, enable/disable state, permissions, settings and runtime dispatch. This is the single user-facing extension system: script integrations, repository-provided extensions and native libraries are all managed under **Settings → Add-ons**. There is no separate Plugins menu.
 
-### Runtime
+The installable package extension is `.sspl`; see [SSPL Package Format](SSPL_FORMAT.md). TypeScript add-ons are authored as TypeScript and shipped as JavaScript for the embedded QuickJS runtime. The existing JavaScript addon contract remains compatible while the runtime evolves.
 
-Owns runtime adapters and lifecycle management. Keep the existing WASM ABI/API intact. Python is an additional runtime:
-- Android: embedded Python through the existing Chaquopy integration.
-- No Desktop Python host is planned in this phase.
-- Shared addon-facing contracts and permission policy should be defined independently of the runtime.
+### Runtime and native extensions
+
+Owns JavaScript runtime adapters, lifecycle management and the controlled host API exposed to add-ons. Android native libraries (`.so`) are optional implementation extensions belonging to an add-on, not standalone user-facing plugins. Native libraries must be declared by ABI, validated against the device ABI, and explicitly approved before use. Never load arbitrary or untrusted native code. Dynamic `.so` loading is not considered available until the Android loader, integrity checks, permission flow and tests are implemented.
 
 ### Sync
 
@@ -78,7 +77,7 @@ Owns Android-adaptive experiences:
 - Prefer the smallest change that establishes a useful boundary.
 - Do not add Gradle modules or dependencies merely to mirror this document.
 - Keep platform-specific code in the appropriate source set.
-- Treat addon packages as untrusted input: validate archive paths and sizes, validate manifests, require explicit permissions, and isolate execution.
+- Treat add-on packages as untrusted input: validate archive paths and sizes, validate manifests, require explicit permissions, isolate execution, and never auto-load native libraries.
 - Never execute package-provided install hooks automatically.
 - Do not embed account secrets in source code or generated resources.
 - Add tests alongside parsers, package validation, runtime dispatch and sync conflict logic.
