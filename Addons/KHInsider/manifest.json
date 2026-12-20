@@ -1,6 +1,6 @@
 {
   "id": "org.shinestream.khinsider",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "name": "KHInsider",
   "description": "Search video-game soundtrack albums, resolve public direct audio streams from visible track pages, and play or download tracks in ShineStream.",
   "resources": [
