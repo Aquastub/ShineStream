@@ -1,5 +1,7 @@
 package com.nuvio.app.features.music
 
+import kotlinx.coroutines.flow.asStateFlow
+
 internal expect object MusicPlaybackPlatform {
     fun play(url: String)
     fun pause()
