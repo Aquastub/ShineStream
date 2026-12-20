@@ -391,6 +391,8 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
         }
     }
     val playbackState by MusicPlaybackRepository.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var downloadFeedback by remember { mutableStateOf<String?>(null) }
     var showQueue by remember { mutableStateOf(true) }
     val progress = if (playbackState.durationMs > 0L) {
         (playbackState.positionMs.toFloat() / playbackState.durationMs.toFloat()).coerceIn(0f, 1f)
@@ -447,6 +449,30 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
+            Text(
+                "↓",
+                color = MusicAccent,
+                fontSize = 23.sp,
+                modifier = Modifier.clickable {
+                    playbackState.sourceUrl?.let { url ->
+                        scope.launch {
+                            downloadFeedback = when (DownloadsRepository.enqueueMusic(
+                                trackId = "music:now-playing:" + url.hashCode(),
+                                title = playbackState.title,
+                                artist = playbackState.artist,
+                                addonName = "Music Add-on",
+                                sourceUrl = url,
+                                poster = playbackState.artwork,
+                            )) {
+                                DownloadEnqueueResult.Started -> "Download started"
+                                DownloadEnqueueResult.Replaced -> "Download restarted"
+                                DownloadEnqueueResult.MissingUrl -> "No downloadable audio URL"
+                                DownloadEnqueueResult.UnsupportedFormat -> "Unsupported audio format"
+                            }
+                        }
+                    }
+                }.padding(start = 12.dp),
+            )
             Text(
                 when {
                     playbackState.isBuffering -> "LOADING AUDIO…"
@@ -514,6 +540,10 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
             )
         }
 
+        downloadFeedback?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = MusicAccent, fontSize = 11.sp)
+        }
         playbackState.error?.let {
             Spacer(Modifier.height(12.dp))
             Text(it, color = Color(0xFFE6A09A), fontSize = 11.sp)
