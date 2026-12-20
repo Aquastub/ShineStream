@@ -112,32 +112,54 @@ object MusicCatalogRepository {
             hasCatalogs = catalogs.isNotEmpty(),
         )
     }
-    suspend fun download(entry: MusicCatalogEntry): DownloadEnqueueResult = withContext(Dispatchers.Default) {
-        val addon = AddonRepository.uiState.value.addons
-            .firstOrNull { it.manifestUrl == entry.addonManifestUrl && it.enabled }
-            ?: return@withContext DownloadEnqueueResult.MissingUrl
-        val base = addon.manifestUrl.substringBeforeLast('/') + "/"
-        val requestUrl = base + "stream/music/${entry.id.encodeURLParameter()}.json"
-        val payload = runCatching { fetchAddonResponseText(requestUrl) }.getOrNull()
-            ?: return@withContext DownloadEnqueueResult.MissingUrl
-        val stream = runCatching {
-            json.parseToJsonElement(payload).jsonObject["streams"]?.jsonArray
-                ?.firstNotNullOfOrNull { element ->
-                    val item = element.jsonObject
-                    val url = item["url"]?.jsonPrimitive?.content
-                        ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                    url?.let { it to item["title"]?.jsonPrimitive?.content }
-                }
-        }.getOrNull() ?: return@withContext DownloadEnqueueResult.MissingUrl
+    private suspend fun resolveStreams(entry: MusicCatalogEntry): List<kotlinx.serialization.json.JsonObject> =
+        withContext(Dispatchers.Default) {
+            val addon = AddonRepository.uiState.value.addons
+                .firstOrNull { it.manifestUrl == entry.addonManifestUrl && it.enabled }
+                ?: return@withContext emptyList()
+            val base = addon.manifestUrl.substringBeforeLast('/') + "/"
+            val requestUrl = base + "stream/music/" + entry.id.encodeURLParameter() + ".json"
+            val payload = runCatching { fetchAddonResponseText(requestUrl) }.getOrNull()
+                ?: return@withContext emptyList()
+            runCatching {
+                json.parseToJsonElement(payload).jsonObject["streams"]?.jsonArray
+                    ?.mapNotNull { it as? kotlinx.serialization.json.JsonObject }
+                    .orEmpty()
+            }.getOrDefault(emptyList())
+        }
 
-        DownloadsRepository.enqueueMusic(
-            trackId = "${entry.addonId}:${entry.id}",
-            title = entry.name,
-            artist = stream.second ?: entry.addonName,
-            addonName = entry.addonName,
-            sourceUrl = stream.first,
-            poster = entry.poster,
-        )
+    suspend fun play(entry: MusicCatalogEntry): Boolean {
+        val stream = resolveStreams(entry).firstOrNull() ?: return false
+        val url = stream["url"]?.jsonPrimitive?.content
+            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?: return false
+        val title = stream["title"]?.jsonPrimitive?.content
+            ?: stream["name"]?.jsonPrimitive?.content ?: entry.name
+        MusicPlaybackRepository.play(title, entry.addonName, entry.poster, url)
+        return MusicPlaybackRepository.state.value.sourceUrl == url
+    }
+
+    suspend fun download(entry: MusicCatalogEntry): DownloadEnqueueResult = withContext(Dispatchers.Default) {
+        val streams = resolveStreams(entry)
+        if (streams.isEmpty()) return@withContext DownloadEnqueueResult.MissingUrl
+        var firstResult: DownloadEnqueueResult? = null
+        streams.forEachIndexed { index, stream ->
+            val url = stream["url"]?.jsonPrimitive?.content
+                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                ?: return@forEachIndexed
+            val title = stream["title"]?.jsonPrimitive?.content
+                ?: stream["name"]?.jsonPrimitive?.content ?: entry.name
+            val result = DownloadsRepository.enqueueMusic(
+                trackId = "${entry.addonId}:${entry.id}:$index",
+                title = title,
+                artist = entry.name,
+                addonName = entry.addonName,
+                sourceUrl = url,
+                poster = entry.poster,
+            )
+            if (firstResult == null) firstResult = result
+        }
+        firstResult ?: DownloadEnqueueResult.MissingUrl
     }
 
 }
