@@ -104,8 +104,7 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
                 Text("YOUR SOUND. YOUR WAY.", color = MusicAccent, fontSize = 10.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("Find something
-worth replaying.", color = MusicText,
+                Text("Find something\nworth replaying.", color = MusicText,
                     fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(7.dp))
                 Text("Explore music from your installed add-ons.", color = MusicMuted, fontSize = 12.sp)
