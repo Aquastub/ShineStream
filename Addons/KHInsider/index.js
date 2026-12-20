@@ -3,12 +3,9 @@ const SEARCH = BASE + "/search?search=";
 
 function decodeHtml(value) {
   return String(value || "")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">").replace(/&nbsp;/gi, " ")
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
 }
@@ -17,9 +14,7 @@ function plainText(html) {
   return decodeHtml(String(html || "")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " "))
-    .trim();
+    .replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).trim();
 }
 
 function getAttribute(tag, name) {
@@ -28,28 +23,18 @@ function getAttribute(tag, name) {
   return match ? decodeHtml(match[2]).trim() : "";
 }
 
-function safeImageUrl(value) {
+function safeSiteUrl(value, requiredPrefix) {
   if (!value) return null;
   try {
     const url = new URL(value, BASE);
-    if (url.protocol !== "https:") return null;
-    if (url.hostname !== "downloads.khinsider.com") return null;
+    if (url.protocol !== "https:" || url.hostname !== "downloads.khinsider.com") return null;
+    if (requiredPrefix && !url.pathname.startsWith(requiredPrefix)) return null;
     return url.href;
-  } catch (_) {
-    return null;
-  }
+  } catch (_) { return null; }
 }
 
-function absoluteAlbumUrl(href) {
-  if (!href) return null;
-  try {
-    const url = new URL(href, BASE);
-    if (url.protocol !== "https:" || url.hostname !== "downloads.khinsider.com") return null;
-    if (!url.pathname.startsWith("/game-soundtracks/album/")) return null;
-    return BASE + url.pathname;
-  } catch (_) {
-    return null;
-  }
+function safeImageUrl(value) {
+  return safeSiteUrl(value, null);
 }
 
 function albumSlug(url) {
@@ -73,45 +58,8 @@ async function getPage(url) {
   return await response.text();
 }
 
-function parseSearchResults(html) {
-  const results = [];
-  const seen = new Set();
-  const anchorPattern = /<a\b[^>]*href=["']([^"'#?]*\/game-soundtracks\/album\/[^"'#?]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-  let match;
-
-  while ((match = anchorPattern.exec(html)) !== null && results.length < 40) {
-    const url = absoluteAlbumUrl(decodeHtml(match[1]));
-    if (!url || seen.has(url)) continue;
-
-    const openingTag = match[0].slice(0, match[0].indexOf(">") + 1);
-    const imageMatch = match[2].match(/<img\b[^>]*>/i);
-    const imageTag = imageMatch ? imageMatch[0] : "";
-    const name = plainText(match[2]) ||
-      getAttribute(openingTag, "title") ||
-      getAttribute(imageTag, "alt");
-    if (!name) continue;
-
-    const imageValue = getAttribute(imageTag, "data-src") ||
-      getAttribute(imageTag, "data-original") ||
-      getAttribute(imageTag, "src");
-    const poster = safeImageUrl(imageValue);
-
-    seen.add(url);
-    results.push({
-      id: "khinsider:album:" + albumSlug(url),
-      type: "music",
-      name,
-      poster: poster || undefined,
-      description: "Video-game soundtrack album · KHInsider",
-      links: [{ name: "Open album on KHInsider", category: "website", url }]
-    });
-  }
-  return results;
-}
-
 function metaContent(html, property) {
-  const tags = html.match(/<meta\b[^>]*>/gi) || [];
-  for (const tag of tags) {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
     if (getAttribute(tag, "property").toLowerCase() === property.toLowerCase() ||
         getAttribute(tag, "name").toLowerCase() === property.toLowerCase()) {
       return getAttribute(tag, "content");
@@ -120,75 +68,127 @@ function metaContent(html, property) {
   return "";
 }
 
-function parseAlbumDetails(html, fallback) {
-  const heading = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+function parseSearchResults(html) {
+  const results = [], seen = new Set();
+  const pattern = /<a\b[^>]*href=["']([^"'#?]*\/game-soundtracks\/album\/[^"'#?]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let match;
+  while ((match = pattern.exec(html)) !== null && results.length < 40) {
+    const url = safeSiteUrl(decodeHtml(match[1]), "/game-soundtracks/album/");
+    if (!url || seen.has(url)) continue;
+    const opening = match[0].slice(0, match[0].indexOf(">") + 1);
+    const image = (match[2].match(/<img\b[^>]*>/i) || [""])[0];
+    const name = plainText(match[2]) || getAttribute(opening, "title") || getAttribute(image, "alt");
+    if (!name) continue;
+    const poster = safeImageUrl(getAttribute(image, "data-src") ||
+      getAttribute(image, "data-original") || getAttribute(image, "src"));
+    seen.add(url);
+    results.push({
+      id: "khinsider:album:" + albumSlug(url), type: "music", name,
+      poster: poster || undefined,
+      description: "Video-game soundtrack album · KHInsider",
+      links: [{ name: "Open album on KHInsider", category: "website", url }]
+    });
+  }
+  return results;
+}
+
+function firstTextAfter(html, label) {
+  const escaped = label.replace(/[.*+?^\x24{}()|[\]\\]/g, "\\$&");
+  const match = html.match(new RegExp(escaped + "\\s*:?\\s*(?:<b>)?([\\s\\S]*?)(?:<\\/b>|<br\\s*\\/?\\s*>|<\\/p>|<\\/td>)", "i"));
+  return match ? plainText(match[1]) : "";
+}
+
+function parseTracks(html, albumUrl) {
+  const tracks = [], table = html.match(/<table\b[^>]*id=["']songlist["'][^>]*>([\s\S]*?)<\/table>/i);
+  if (!table) return tracks;
+  const rows = table[1].match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
+  for (const row of rows) {
+    const anchor = row.match(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+    if (!anchor) continue;
+    const url = safeSiteUrl(decodeHtml(anchor[1]), new URL(albumUrl).pathname + "/");
+    if (!url) continue;
+    const title = plainText(anchor[2]);
+    if (!title) continue;
+    const disc = plainText((row.match(/<td[^>]*class=["'][^"']*album-disc-number[^"']*["'][^>]*>([\s\S]*?)<\/td>/i) || [,""])[1]);
+    const track = plainText((row.match(/<td[^>]*class=["'][^"']*album-track-number[^"']*["'][^>]*>([\s\S]*?)<\/td>/i) || [,""])[1]);
+    const duration = plainText((row.match(/<td[^>]*class=["'][^"']*album-track-duration[^"']*["'][^>]*>([\s\S]*?)<\/td>/i) || [,""])[1]);
+    tracks.push({ name: title, disc: disc || undefined, track: track || undefined,
+      duration: duration || undefined, url });
+  }
+  return tracks;
+}
+
+function parseAlbum(html, fallback, albumUrl) {
+  const heading = html.match(/<div\b[^>]*id=["']pageContent["'][^>]*>[\s\S]*?<h2\b[^>]*>([\s\S]*?)<\/h2>/i) ||
+    html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
   const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const title = heading
-    ? plainText(heading[1])
-    : titleTag
-      ? plainText(titleTag[1]).replace(/\s*[-|].*$/, "").trim()
-      : fallback;
-
-  const poster = safeImageUrl(metaContent(html, "og:image"));
-  const description = metaContent(html, "og:description") ||
-    metaContent(html, "description") ||
-    "Video-game soundtrack album listed on KHInsider.";
-
-  return { title: title || fallback, poster, description: plainText(description) };
+  const title = heading ? plainText(heading[1]) :
+    titleTag ? plainText(titleTag[1]).replace(/\s*[-|].*$/, "").trim() : fallback;
+  const platformsMatch = html.match(/Platforms:\s*([\s\S]*?)(?:<\/p>|<br)/i);
+  const platforms = platformsMatch ? plainText(platformsMatch[1]) : "";
+  const year = firstTextAfter(html, "Year");
+  const developers = firstTextAfter(html, "Developed by");
+  const publishers = firstTextAfter(html, "Published by");
+  const fileCount = firstTextAfter(html, "Number of Files");
+  const descriptionHeading = html.match(/<h2[^>]*>\s*Description\s*<\/h2>([\s\S]*?)(?:<h2|$)/i);
+  const description = descriptionHeading ? plainText(descriptionHeading[1]) :
+    plainText(metaContent(html, "og:description") || metaContent(html, "description"));
+  const imageBlock = html.match(/<div\b[^>]*class=["'][^"']*albumImage[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+  const imageAnchor = imageBlock && imageBlock[1].match(/<a\b[^>]*href=["']([^"']+)["']/i);
+  const imageTag = imageBlock && imageBlock[1].match(/<img\b[^>]*>/i);
+  const poster = safeImageUrl((imageTag && (getAttribute(imageTag[0], "src") ||
+    getAttribute(imageTag[0], "data-src"))) || (imageAnchor && imageAnchor[1]) || metaContent(html, "og:image"));
+  return { title: title || fallback, poster, description, platforms, year, developers,
+    publishers, fileCount, tracks: parseTracks(html, albumUrl) };
 }
 
 async function handle(request) {
   if (request.type !== "music") return {};
-
   if (request.resource === "catalog") {
     const query = String((request.extra && request.extra.search) || "").trim();
     if (!query) return { metas: [] };
-    try {
-      const html = await getPage(SEARCH + encodeURIComponent(query));
-      return { metas: parseSearchResults(html) };
-    } catch (error) {
+    try { return { metas: parseSearchResults(await getPage(SEARCH + encodeURIComponent(query))) }; }
+    catch (error) {
       console.error("KHInsider search failed:", error && error.message);
       return { metas: [], error: "KHInsider search is temporarily unavailable." };
     }
   }
-
   if (request.resource === "meta") {
     const url = safeAlbumUrl(request.id);
     if (!url) return { meta: null };
     try {
       const html = await getPage(url);
-      const details = parseAlbumDetails(html, request.id.slice("khinsider:album:".length));
-      return {
-        meta: {
-          id: request.id,
-          type: "music",
-          name: details.title,
-          poster: details.poster || undefined,
-          description: details.description,
-          links: [{ name: "View album on KHInsider", category: "website", url }]
-        }
-      };
+      if (/account-control-panel account-error|No such album/i.test(html)) return { meta: null };
+      const data = parseAlbum(html, request.id.slice("khinsider:album:".length), url);
+      const info = [data.platforms && "Platforms: " + data.platforms,
+        data.year && "Year: " + data.year, data.developers && "Developer: " + data.developers,
+        data.publishers && "Publisher: " + data.publishers,
+        data.fileCount && "Files: " + data.fileCount].filter(Boolean).join(" · ");
+      const links = [{ name: "View album on KHInsider", category: "website", url }];
+      for (const track of data.tracks) links.push({
+        name: (track.disc ? "Disc " + track.disc + " · " : "") +
+          (track.track ? track.track + " · " : "") + track.name +
+          (track.duration ? " (" + track.duration + ")" : ""),
+        category: "website", url: track.url
+      });
+      return { meta: { id: request.id, type: "music", name: data.title,
+        poster: data.poster || undefined,
+        description: [info, data.description].filter(Boolean).join("\n\n") ||
+          "Video-game soundtrack album listed on KHInsider.",
+        links } };
     } catch (error) {
       console.error("KHInsider album lookup failed:", error && error.message);
       return { meta: null };
     }
   }
-
   if (request.resource === "stream") {
     const url = safeAlbumUrl(request.id);
     if (!url) return { streams: [] };
-
-    // KHInsider remains the playback destination. This add-on does not
-    // extract direct file URLs or bypass the source site's access controls.
-    return {
-      streams: [{
-        name: "Play on KHInsider",
-        description: "Open the album on KHInsider and use its built-in player.",
-        externalUrl: url
-      }]
-    };
+    // External hand-off only: no direct CDN audio extraction or file downloading.
+    return { streams: [{ name: "Open KHInsider player",
+      description: "Continue on the original album page and use its built-in player.",
+      externalUrl: url }] };
   }
-
   return {};
 }
 
