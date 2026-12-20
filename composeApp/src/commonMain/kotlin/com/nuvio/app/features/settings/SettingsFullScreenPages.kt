@@ -165,26 +165,8 @@ fun AddonsSettingsScreen(
 fun PluginsSettingsScreen(
     onBack: () -> Unit,
 ) {
-    if (!AppFeaturePolicy.pluginsEnabled) {
-        AddonsSettingsScreen(onBack = onBack)
-        return
-    }
-
-    LaunchedEffect(Unit) {
-        PluginRepository.initialize()
-    }
-
-    NuvioScreen(
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        stickyHeader {
-            NuvioScreenHeader(
-                title = stringResource(Res.string.compose_settings_page_plugins),
-                onBack = onBack,
-            )
-        }
-        pluginsSettingsContent()
-    }
+    // Backwards-compatible destination: plugins are managed inside Add-ons now.
+    AddonsSettingsScreen(onBack = onBack)
 }
 
 @Composable
