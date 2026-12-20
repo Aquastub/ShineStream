@@ -38,6 +38,7 @@ import com.nuvio.app.features.downloads.DownloadEnqueueResult
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.music.MusicPlaylistRepository
 import com.nuvio.app.features.music.MusicPlaylistTrack
+import com.nuvio.app.features.music.MusicPlaybackRepository
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,7 +150,7 @@ worth replaying.", color = MusicText,
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                         items(catalogState.entries.take(12), key = { "${it.addonId}|${it.id}" }) { entry ->
                             Column(
-                                Modifier.width(142.dp).clickable(onClick = onOpenNowPlaying)
+                                Modifier.width(142.dp).clickable { scope.launch { MusicCatalogRepository.play(entry) }; onOpenNowPlaying() }
                             ) {
                                 MusicArtwork(Modifier.fillMaxWidth().height(142.dp), large = true)
                                 Spacer(Modifier.height(8.dp))
@@ -169,7 +170,7 @@ worth replaying.", color = MusicText,
                         title = entry.name,
                         subtitle = entry.addonName + " · " + entry.catalogName,
                         description = entry.description,
-                        onClick = onOpenNowPlaying,
+                        onClick = { scope.launch { MusicCatalogRepository.play(entry) }; onOpenNowPlaying() },
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("↓", color = MusicAccent, fontSize = 20.sp,
@@ -352,7 +353,7 @@ internal fun MusicMiniPlayer(onClick: () -> Unit, modifier: Modifier = Modifier)
 @Composable
 internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var progress by remember { mutableFloatStateOf(0.36f) }
-    var playing by remember { mutableIntStateOf(1) }
+    val playbackState by MusicPlaybackRepository.state.collectAsStateWithLifecycle()
     var repeatMode by remember { mutableIntStateOf(0) }
     var shuffle by remember { mutableIntStateOf(0) }
     var liked by remember { mutableIntStateOf(0) }
@@ -386,7 +387,7 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
                     letterSpacing = 1.4.sp,
                 )
                 Text(
-                    "ShineStream",
+                    playbackState.artist,
                     color = MusicAccent,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -430,7 +431,7 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "ShineStream",
+                    playbackState.title,
                     color = MusicText,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
@@ -439,7 +440,7 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Choose a track from your music catalog",
+                    playbackState.artist,
                     color = MusicMuted,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -448,9 +449,20 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
             }
             Text(
                 "↓",
-                color = MusicMuted,
+                color = MusicAccent,
                 fontSize = 21.sp,
-                modifier = Modifier.padding(horizontal = 7.dp),
+                modifier = Modifier.clickable {
+                    playbackState.sourceUrl?.let { url ->
+                        DownloadsRepository.enqueueMusic(
+                            trackId = "music:now-playing:" + url.hashCode(),
+                            title = playbackState.title,
+                            artist = playbackState.artist,
+                            addonName = "Music Add-on",
+                            sourceUrl = url,
+                            poster = playbackState.artwork,
+                        )
+                    }
+                }.padding(horizontal = 7.dp),
             )
             Text(
                 if (liked == 1) "♥" else "♡",
@@ -501,11 +513,11 @@ internal fun MusicNowPlayingScreen(onBack: () -> Unit, modifier: Modifier = Modi
             }
             Box(
                 Modifier.size(68.dp).clip(CircleShape).background(MusicAccent)
-                    .clickable { playing = 1 - playing },
+                    .clickable { MusicPlaybackRepository.togglePlayback() },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if (playing == 1) "Ⅱ" else "▶",
+                    if (playbackState.isPlaying) "Ⅱ" else "▶",
                     color = MusicBackground,
                     fontSize = 29.sp,
                     fontWeight = FontWeight.Bold,
