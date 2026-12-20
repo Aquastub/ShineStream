@@ -30,7 +30,7 @@ internal actual object MusicPlaybackPlatform {
                 it.start()
             }
             setOnCompletionListener {
-                MusicPlaybackRepository.next()
+                MusicPlaybackRepository.onTrackCompleted()
             }
             setOnErrorListener { _, what, extra ->
                 prepared = false
