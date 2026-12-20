@@ -25,6 +25,7 @@ data class MusicPlaybackState(
     val artwork: String? = null,
     val sourceUrl: String? = null,
     val isPlaying: Boolean = false,
+    val isBuffering: Boolean = false,
     val error: String? = null,
     val queue: List<MusicQueueTrack> = emptyList(),
     val currentIndex: Int = -1,
@@ -66,6 +67,7 @@ object MusicPlaybackRepository {
             sourceUrl = track.url,
             currentIndex = index,
             isPlaying = false,
+            isBuffering = true,
             error = null,
             positionMs = 0L,
             durationMs = 0L,
@@ -84,14 +86,14 @@ object MusicPlaybackRepository {
     fun onPlaybackStarted(url: String) {
         val current = mutableState.value
         if (current.sourceUrl == url) {
-            mutableState.value = current.copy(isPlaying = true, error = null)
+            mutableState.value = current.copy(isPlaying = true, isBuffering = false, error = null)
         }
     }
 
     fun onPlaybackError(url: String, message: String) {
         val current = mutableState.value
         if (current.sourceUrl == url) {
-            mutableState.value = current.copy(isPlaying = false, error = message)
+            mutableState.value = current.copy(isPlaying = false, isBuffering = false, error = message)
         }
     }
 
@@ -151,7 +153,7 @@ object MusicPlaybackRepository {
 
     fun togglePlayback() {
         val current = mutableState.value
-        if (current.sourceUrl.isNullOrBlank()) return
+        if (current.sourceUrl.isNullOrBlank() || current.isBuffering) return
         runCatching {
             if (current.isPlaying) MusicPlaybackPlatform.pause() else MusicPlaybackPlatform.resume()
         }.onSuccess {
