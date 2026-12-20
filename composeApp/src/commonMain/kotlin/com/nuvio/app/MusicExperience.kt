@@ -68,6 +68,15 @@ private val MusicBorder = Color(0x24FFFFFF)
 internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
     var search by remember { mutableStateOf("") }
     var selectedAlbum by remember { mutableStateOf<MusicCatalogEntry?>(null) }
+    val catalogState by MusicCatalogRepository.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var downloadFeedback by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        MusicPlaylistRepository.load()
+        MusicCatalogRepository.load()
+    }
+
     if (selectedAlbum != null) {
         MusicAlbumContentsScreen(
             entry = selectedAlbum!!,
@@ -76,14 +85,6 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
             modifier = modifier,
         )
         return
-    }
-    val catalogState by MusicCatalogRepository.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    var downloadFeedback by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        MusicPlaylistRepository.load()
-        MusicCatalogRepository.load()
     }
 
     LazyColumn(
