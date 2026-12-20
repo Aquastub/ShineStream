@@ -1,9 +1,11 @@
 package com.nuvio.app
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -86,17 +88,25 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
     }
 
     val albumToOpen = selectedAlbum
-    if (albumToOpen != null) {
-        MusicAlbumContentsScreen(
-            entry = albumToOpen,
-            onBack = { selectedAlbum = null },
-            onOpenNowPlaying = onOpenNowPlaying,
-            modifier = modifier,
-        )
-        return
-    }
-
-    LazyColumn(
+    AnimatedContent(
+        targetState = albumToOpen,
+        transitionSpec = {
+            (fadeIn(tween(220)) + slideInVertically(
+                animationSpec = tween(240),
+                initialOffsetY = { it / 14 },
+            )) togetherWith fadeOut(tween(160))
+        },
+        label = "music-discover-album-transition",
+    ) { visibleAlbum ->
+        if (visibleAlbum != null) {
+            MusicAlbumContentsScreen(
+                entry = visibleAlbum,
+                onBack = { selectedAlbum = null },
+                onOpenNowPlaying = onOpenNowPlaying,
+                modifier = modifier,
+            )
+        } else {
+            LazyColumn(
         modifier = modifier.fillMaxSize().background(MusicBackground),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             start = 20.dp, end = 20.dp, top = 24.dp, bottom = 28.dp
@@ -228,6 +238,8 @@ internal fun MusicHomeScreen(onOpenNowPlaying: () -> Unit, modifier: Modifier = 
         }
         downloadFeedback?.let { message -> item { Text(message, color = MusicAccent, fontSize = 11.sp) } }
         catalogState.error?.let { message -> item { Text(message, color = Color(0xFFE6A09A), fontSize = 11.sp) } }
+            }
+        }
     }
 }
 
