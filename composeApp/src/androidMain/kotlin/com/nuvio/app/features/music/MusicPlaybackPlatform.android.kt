@@ -7,6 +7,7 @@ import android.media.MediaPlayer
 internal actual object MusicPlaybackPlatform {
     private var appContext: Context? = null
     private var player: MediaPlayer? = null
+    private var prepared = false
 
     fun initialize(context: Context) {
         appContext = context.applicationContext
@@ -14,7 +15,8 @@ internal actual object MusicPlaybackPlatform {
 
     actual fun play(url: String) {
         val context = appContext ?: error("Music player is not initialized.")
-        player?.release()
+        player?.runCatching { reset(); release() }
+        prepared = false
         player = MediaPlayer().apply {
             setAudioAttributes(
                 AudioAttributes.Builder()
@@ -23,8 +25,15 @@ internal actual object MusicPlaybackPlatform {
                     .build()
             )
             setDataSource(context, android.net.Uri.parse(url))
-            setOnPreparedListener { it.start() }
+            setOnPreparedListener {
+                prepared = true
+                it.start()
+            }
+            setOnCompletionListener {
+                MusicPlaybackRepository.next()
+            }
             setOnErrorListener { _, what, extra ->
+                prepared = false
                 android.util.Log.e("ShineStreamMusic", "MediaPlayer error: $what/$extra")
                 true
             }
@@ -33,17 +42,32 @@ internal actual object MusicPlaybackPlatform {
     }
 
     actual fun pause() {
-        player?.takeIf { it.isPlaying }?.pause()
+        if (prepared) player?.takeIf { it.isPlaying }?.pause()
     }
 
     actual fun resume() {
-        val current = player ?: return
-        if (!current.isPlaying) current.start()
+        if (prepared) {
+            val current = player ?: return
+            if (!current.isPlaying) current.start()
+        }
     }
 
+    actual fun seekTo(positionMs: Long) {
+        if (prepared) player?.seekTo(positionMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+    }
+
+    actual fun positionMs(): Long =
+        if (prepared) runCatching { player?.currentPosition?.toLong() ?: 0L }.getOrDefault(0L) else 0L
+
+    actual fun durationMs(): Long =
+        if (prepared) runCatching { player?.duration?.toLong() ?: 0L }.getOrDefault(0L) else 0L
+
     actual fun stop() {
-        player?.runCatching { stop() }
-        player?.release()
+        player?.runCatching {
+            if (prepared) stop()
+            release()
+        }
         player = null
+        prepared = false
     }
 }
