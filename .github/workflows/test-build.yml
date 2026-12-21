@@ -12,13 +12,15 @@ permissions:
 
 jobs:
   test-build:
-    name: Build Android Debug APK
+    name: Build Android Test APK
     runs-on: ubuntu-24.04
     timeout-minutes: 75
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -39,15 +41,40 @@ jobs:
       - name: Create local properties
         run: touch local.properties
 
+      - name: Generate Fortnite-style test version
+        id: version
+        shell: bash
+        run: |
+          # Keep test builds clearly separate from the app's normal versionCode.
+          # GitHub's run_number increases for every new run of this workflow.
+          VERSION_CODE=$((1480000 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="0.20.${GITHUB_RUN_NUMBER}-test"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          {
+            echo "ShineStream Test Build"
+            echo "Version: ${VERSION_NAME}"
+            echo "Version code: ${VERSION_CODE}"
+            echo "Commit: ${GITHUB_SHA}"
+            echo "Branch: ${GITHUB_REF_NAME}"
+            echo "Workflow run: ${GITHUB_RUN_NUMBER}"
+          } > build-info.txt
+          cat build-info.txt
+
       - name: Build Android Debug APK
-        run: ./gradlew :androidApp:assembleFullDebug --stacktrace
+        run: |
+          ./gradlew :androidApp:assembleFullDebug --stacktrace \
+            -Pnuvio.app.versionName="${{ steps.version.outputs.version_name }}" \
+            -Pnuvio.app.versionCode="${{ steps.version.outputs.version_code }}"
 
       - name: Upload test APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: ShineStream-test-${{ github.sha }}
-          path: androidApp/build/outputs/apk/full/debug/*.apk
+          name: ShineStream-${{ steps.version.outputs.version_name }}-code-${{ steps.version.outputs.version_code }}-${{ github.sha }}
+          path: |
+            androidApp/build/outputs/apk/full/debug/*.apk
+            build-info.txt
           if-no-files-found: error
           compression-level: 0
-          retention-days: 7
+          retention-days: 14
