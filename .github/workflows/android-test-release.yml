@@ -53,6 +53,7 @@ jobs:
           TEST_VERSION_CODE=$((GITHUB_RUN_NUMBER + 100000))
           echo "name=$TEST_VERSION" >> "$GITHUB_OUTPUT"
           echo "code=$TEST_VERSION_CODE" >> "$GITHUB_OUTPUT"
+          sed -i "s/^CURRENT_PROJECT_VERSION=.*/CURRENT_PROJECT_VERSION=$TEST_VERSION_CODE/" iosApp/Configuration/Version.xcconfig
           echo "Building ShineStream $TEST_VERSION"
 
       - name: Build universal-debug APK
