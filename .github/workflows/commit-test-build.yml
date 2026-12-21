@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: commit-test-build-${{ github.ref }}
-  cancel-in-progress: true
+  group: commit-test-build-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   android-test-build:
