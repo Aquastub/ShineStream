@@ -1,0 +1,84 @@
+name: Android Test Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-test-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test-build:
+    name: Build and publish Android test APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Python for Chaquopy
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Calculate test version
+        id: version
+        shell: bash
+        run: |
+          BASE_VERSION="$(sed -n 's/^MARKETING_VERSION=//p' iosApp/Configuration/Version.xcconfig | head -n 1)"
+          if [[ -z "$BASE_VERSION" ]]; then
+            echo "MARKETING_VERSION was not found." >&2
+            exit 1
+          fi
+          TEST_VERSION="${BASE_VERSION}-test.${GITHUB_RUN_NUMBER}"
+          TEST_VERSION_CODE=$((GITHUB_RUN_NUMBER + 100000))
+          echo "name=$TEST_VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$TEST_VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "Building ShineStream $TEST_VERSION"
+
+      - name: Build universal-debug APK
+        env:
+          ORG_GRADLE_PROJECT_nuvio_app_versionName: ${{ steps.version.outputs.name }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx5g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" \
+            -Pnuvio.app.versionName="${{ steps.version.outputs.name }}" \
+            :androidApp:assembleFullDebug
+
+      - name: Collect APK
+        shell: bash
+        run: |
+          mkdir -p release-files
+          find androidApp/build/outputs/apk -type f -name '*.apk' -print -exec cp {} release-files/ShineStream-${{ steps.version.outputs.name }}.apk \;
+          test -s "release-files/ShineStream-${{ steps.version.outputs.name }}.apk"
+
+      - name: Publish GitHub test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          APK_FILE: release-files/ShineStream-${{ steps.version.outputs.name }}.apk
+        run: |
+          gh release create "v$VERSION_NAME" "$APK_FILE" \
+            --title "ShineStream $VERSION_NAME" \
+            --notes "Automated Android test build for commit $GITHUB_SHA.\n\nBranch: $GITHUB_REF_NAME\nRun: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --target "$GITHUB_SHA"
